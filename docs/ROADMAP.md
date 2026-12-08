@@ -9,8 +9,10 @@
 ## Phase 2 — UI integration
 - [x] Pin Rune UI revision and patch table (ADR 0003)
 - [x] Implement concrete adapter and headless tests (minimal: main window + menu)
-- [ ] Main shell: menu, toolbar, sidebar, split workspace, status bar
-- [ ] Dialogs, secondary windows, system tray
+- [x] Main shell: menu, toolbar, sidebar, split workspace, status bar (headless tree/input tests)
+- [x] Native modal message dialogs (wired; live click pending; see PLATFORM_CAPABILITIES.md)
+- [ ] Secondary windows and system tray (next)
+- [ ] Platform smoke tests on macOS/Linux for implemented surfaces
 
 ## Phase 3 — Extensibility
 - [ ] Rune Language runtime crate

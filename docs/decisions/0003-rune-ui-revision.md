@@ -26,11 +26,19 @@ Implemented and covered by headless tests against the pinned revision:
 - Main/auxiliary window spec translation into `AppSpec`.
 - Application menu translation into `rune::MenuItem` with unique item ids.
 - Headless frame construction via `App::headless_runtime` (no display server).
+- Core shell: toolbar, navigation sidebar, split workspace (navigator + content
+  panes) and status bar, built from Rune elements with stable keys and
+  accessibility roles. A headless input test confirms sidebar selection changes
+  the workspace content.
+- Native modal message dialogs (`rune::MessageDialog`) are wired as
+  `RuneUiAdapter::show_message`. Tests do not invoke `show()` because it blocks
+  on a real desktop; upstream unit tests cover button/result mapping.
 
-Explicitly not implemented yet: dialogs, secondary windows, system tray,
-native menu activation on real windows, IME, accessibility, DPI and GPU
-fallback. These are listed in `docs/PLATFORM_CAPABILITIES.md` as pending and
-must not be claimed as supported before a platform smoke test.
+Explicitly not implemented yet: secondary windows, system tray, file dialogs,
+native menu activation on real windows, IME, accessibility on real assistive
+technology, DPI and GPU fallback. These are listed in
+`docs/PLATFORM_CAPABILITIES.md` as pending and must not be claimed as supported
+before a platform smoke test.
 
 ## Validation
 

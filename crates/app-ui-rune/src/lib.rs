@@ -5,22 +5,17 @@
 //! the core crates never see them. See `docs/RUNE_UI_INTEGRATION.md` and
 //! `docs/decisions/0003-rune-ui-revision.md`.
 //!
-//! Minimal scope: one main window plus an application menu, translated from
-//! [`app_ui_api`] models into Rune's [`AppSpec`] / [`App`] / [`MenuItem`].
-//! Dialogs, secondary windows and the system tray are intentionally not wired
-//! until they are verified against the pinned revision.
+//! Scope: one main window, an application menu, the core shell (toolbar,
+//! sidebar, split workspace, status bar) and native modal message dialogs.
+//! Secondary windows and the system tray remain unwired until verified against
+//! the pinned revision.
+
+mod shell;
+
+pub use shell::ShellState;
 
 use app_ui_api::{MenuAdapter, MenuModel, SystemTheme, UiAdapter, UiError, WindowSpec};
-use rune::{App, AppSpec, Cx, El, Env, MenuItem, Runtime, Tx, col, el, text};
-
-/// State owned by the Rune shell window.
-///
-/// Kept deliberately small: the application core owns domain state, and this
-/// state only carries what the view needs to render.
-#[derive(Debug, Clone, Default)]
-pub struct ShellState {
-    title: String,
-}
+use rune::{App, AppSpec, Env, MenuItem, MessageDialog, Runtime, Tx};
 
 /// A Rune-backed implementation of the UI adapter contracts.
 ///
@@ -74,9 +69,10 @@ impl RuneUiAdapter {
         // allocation, not a per-frame or per-window leak).
         let title: &'static str = Box::leak(spec.title.clone().into_boxed_str());
         let size = (spec.width as f32, spec.height as f32);
-        let app_spec = AppSpec::new(title, size, ShellState::default, view);
+        let app_spec = AppSpec::new(title, size, ShellState::default, shell::view);
         let initial = ShellState {
             title: spec.title.clone(),
+            ..ShellState::default()
         };
         let mut app = App::new(app_spec).init(move || initial);
 
@@ -114,6 +110,14 @@ impl RuneUiAdapter {
         })?;
         let size = (spec.width as f32, spec.height as f32);
         Ok(self.build_app()?.headless_runtime(size, env))
+    }
+
+    /// Shows a native modal message dialog and returns the selected button index,
+    /// or `None` when the host does not support native dialogs (including all
+    /// headless runs). This is a backend-specific method: the UI-neutral
+    /// contract intentionally has no dialog method yet.
+    pub fn show_message(&self, title: &str, message: &str) -> Option<usize> {
+        MessageDialog::info(message).title(title).show()
     }
 }
 
@@ -174,16 +178,6 @@ impl MenuAdapter for RuneUiAdapter {
     }
 }
 
-fn view(state: &ShellState, _: &mut Cx<ShellState>) -> El {
-    col()
-        .w_full()
-        .h_full()
-        .center()
-        .gap(8.0)
-        .child(text(state.title.as_str()))
-        .child(el().key("shell-body").w(240.0).h(120.0))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,6 +223,61 @@ mod tests {
             .expect("headless runtime");
         runtime.frame(0.0);
         assert_eq!(runtime.state.title, "Astra Desktop");
+    }
+
+    #[test]
+    fn shell_exposes_toolbar_sidebar_workspace_and_status_bar() {
+        let mut adapter = RuneUiAdapter::new();
+        adapter.create_window(main_window()).expect("create window");
+        let mut runtime = adapter
+            .headless_runtime(Env::new(true, 1.0))
+            .expect("headless runtime");
+        runtime.frame(0.0);
+
+        for key in [
+            "toolbar",
+            "sidebar",
+            "workspace",
+            "workspace-navigator",
+            "workspace-content",
+            "status-bar",
+        ] {
+            assert!(runtime.find(key).is_some(), "missing shell surface: {key}");
+        }
+
+        let tree = runtime.accessibility_tree();
+        let roles: Vec<_> = tree.nodes.iter().map(|(_, node)| node.role()).collect();
+        assert!(roles.contains(&rune::accesskit::Role::Toolbar));
+        assert!(roles.contains(&rune::accesskit::Role::Navigation));
+        assert!(roles.contains(&rune::accesskit::Role::Main));
+        assert!(roles.contains(&rune::accesskit::Role::Status));
+    }
+
+    #[test]
+    fn sidebar_selection_changes_the_workspace_content() {
+        let mut adapter = RuneUiAdapter::new();
+        adapter.create_window(main_window()).expect("create window");
+        let mut runtime = adapter
+            .headless_runtime(Env::new(true, 1.0))
+            .expect("headless runtime");
+        runtime.frame(0.0);
+        assert_eq!(runtime.state.active_section, "Welcome");
+
+        let (x, y) = runtime.find("nav-settings").expect("settings nav item");
+        runtime.pointer_down(x, y);
+        runtime.pointer_up(x, y);
+        runtime.frame(1.0 / 60.0);
+        assert_eq!(runtime.state.active_section, "Settings");
+    }
+
+    #[test]
+    fn message_dialog_reports_platform_support_without_blocking_tests() {
+        // `show()` is intentionally not called here: on a real desktop it is a
+        // blocking native modal. Upstream covers its mapping with unit tests;
+        // we only assert that the pinned revision exposes the capability query.
+        let _supported = rune::MessageDialog::is_supported();
+        let adapter = RuneUiAdapter::new();
+        let _ = &adapter;
     }
 
     #[test]
