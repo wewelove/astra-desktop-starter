@@ -1,0 +1,13 @@
+[package]
+name = "astra-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+app-core = { path = "../../crates/app-core" }
+app-config = { path = "../../crates/app-config" }
+app-i18n = { path = "../../crates/app-i18n" }
+app-theme = { path = "../../crates/app-theme" }
+tracing.workspace = true
+tracing-subscriber.workspace = true
