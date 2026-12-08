@@ -11,7 +11,11 @@ pub struct AppConfig {
 
 impl Default for AppConfig {
     fn default() -> Self {
-        Self { application_name: "Astra Desktop".into(), locale: "en-US".into(), theme: "system".into() }
+        Self {
+            application_name: "Astra Desktop".into(),
+            locale: "en-US".into(),
+            theme: "system".into(),
+        }
     }
 }
 

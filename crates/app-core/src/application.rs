@@ -12,11 +12,24 @@ pub struct Application {
 
 impl Application {
     pub fn new(name: impl Into<String>, locale: Locale, theme: ThemeMode) -> Self {
-        Self { id: Uuid::new_v4(), name: name.into(), locale, theme }
+        Self {
+            id: Uuid::new_v4(),
+            name: name.into(),
+            locale,
+            theme,
+        }
     }
 
-    pub fn id(&self) -> Uuid { self.id }
-    pub fn name(&self) -> &str { &self.name }
-    pub fn locale(&self) -> &Locale { &self.locale }
-    pub fn theme(&self) -> ThemeMode { self.theme }
+    pub fn id(&self) -> Uuid {
+        self.id
+    }
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+    pub fn locale(&self) -> &Locale {
+        &self.locale
+    }
+    pub fn theme(&self) -> ThemeMode {
+        self.theme
+    }
 }

@@ -1,5 +1,9 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ThemeMode { System, Light, Dark }
+pub enum ThemeMode {
+    System,
+    Light,
+    Dark,
+}
 
 impl From<&str> for ThemeMode {
     fn from(value: &str) -> Self {
@@ -12,7 +16,12 @@ impl From<&str> for ThemeMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ColorToken { pub red: u8, pub green: u8, pub blue: u8, pub alpha: u8 }
+pub struct ColorToken {
+    pub red: u8,
+    pub green: u8,
+    pub blue: u8,
+    pub alpha: u8,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Spacing(pub u8);

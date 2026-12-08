@@ -4,9 +4,7 @@ use app_i18n::Locale;
 use app_theme::ThemeMode;
 
 fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter("info")
-        .init();
+    tracing_subscriber::fmt().with_env_filter("info").init();
 
     let config = AppConfig::default();
     let app = Application::new(
@@ -21,6 +19,9 @@ fn main() -> anyhow::Result<()> {
         theme = ?app.theme(),
         "Astra Desktop core initialized"
     );
-    println!("{} core initialized. UI adapter is not connected yet.", app.name());
+    println!(
+        "{} core initialized. UI adapter is not connected yet.",
+        app.name()
+    );
     Ok(())
 }

@@ -1,10 +1,19 @@
 use thiserror::Error;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WindowKind { Main, Tool, Dialog, Auxiliary }
+pub enum WindowKind {
+    Main,
+    Tool,
+    Dialog,
+    Auxiliary,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SystemTheme { Light, Dark, Unknown }
+pub enum SystemTheme {
+    Light,
+    Dark,
+    Unknown,
+}
 
 #[derive(Debug, Clone)]
 pub struct WindowSpec {
@@ -35,7 +44,9 @@ pub trait MenuAdapter: Send + Sync {
 }
 
 #[derive(Debug, Clone)]
-pub struct MenuModel { pub items: Vec<MenuItem> }
+pub struct MenuModel {
+    pub items: Vec<MenuItem>,
+}
 
 #[derive(Debug, Clone)]
 pub struct MenuItem {
