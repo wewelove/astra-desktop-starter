@@ -8,6 +8,7 @@ members = [
   "crates/app-theme",
   "crates/app-plugin-api",
   "crates/app-ui-api",
+  "crates/app-ui-rune",
 ]
 
 [workspace.package]
@@ -26,6 +27,21 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 
-# Rune UI is intentionally not a default dependency. See docs/RUNE_UI_INTEGRATION.md.
-# When enabling it, pin one immutable Git revision and copy the complete patch list
-# from that exact upstream revision into THIS workspace root Cargo.toml.
+# Rune UI (anomalyco/rune) is pinned to an immutable revision. See
+# docs/decisions/0003-rune-ui-revision.md. Every Rune dependency and [patch.crates-io]
+# entry below MUST use the same git URL and rev, otherwise Cargo skips the patches.
+rune = { git = "https://github.com/anomalyco/rune", rev = "880390d51a5cf8ce905f0339d2d89e6e2c607153" }
+
+# Complete [patch.crates-io] table copied from the upstream root Cargo.toml at rev
+# 880390d51a5cf8ce905f0339d2d89e6e2c607153. Do not drop entries: apps that build
+# Rune must apply its vendored patches themselves (Cargo does not inherit them).
+[patch.crates-io]
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "880390d51a5cf8ce905f0339d2d89e6e2c607153" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "880390d51a5cf8ce905f0339d2d89e6e2c607153" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "880390d51a5cf8ce905f0339d2d89e6e2c607153" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "880390d51a5cf8ce905f0339d2d89e6e2c607153" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "880390d51a5cf8ce905f0339d2d89e6e2c607153" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "880390d51a5cf8ce905f0339d2d89e6e2c607153" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "880390d51a5cf8ce905f0339d2d89e6e2c607153" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "880390d51a5cf8ce905f0339d2d89e6e2c607153" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "880390d51a5cf8ce905f0339d2d89e6e2c607153" }

@@ -1,7 +1,11 @@
+use std::env;
+
 use app_config::AppConfig;
 use app_core::Application;
 use app_i18n::Locale;
 use app_theme::ThemeMode;
+use app_ui_api::{MenuAdapter, MenuModel, UiAdapter, WindowKind, WindowSpec};
+use app_ui_rune::RuneUiAdapter;
 
 fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().with_env_filter("info").init();
@@ -19,9 +23,23 @@ fn main() -> anyhow::Result<()> {
         theme = ?app.theme(),
         "Astra Desktop core initialized"
     );
-    println!(
-        "{} core initialized. UI adapter is not connected yet.",
-        app.name()
-    );
+
+    let mut ui = RuneUiAdapter::new();
+    ui.create_window(WindowSpec {
+        title: app.name().to_owned(),
+        kind: WindowKind::Main,
+        width: 900,
+        height: 640,
+    })?;
+    ui.set_application_menu(MenuModel { items: Vec::new() })?;
+
+    if env::args().any(|arg| arg == "--ui") {
+        ui.run()?;
+    } else {
+        println!(
+            "{} core initialized. Rune UI adapter ready; pass --ui to open the window.",
+            app.name()
+        );
+    }
     Ok(())
 }

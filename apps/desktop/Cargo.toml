@@ -9,6 +9,8 @@ app-core = { path = "../../crates/app-core" }
 app-config = { path = "../../crates/app-config" }
 app-i18n = { path = "../../crates/app-i18n" }
 app-theme = { path = "../../crates/app-theme" }
+app-ui-api = { path = "../../crates/app-ui-api" }
+app-ui-rune = { path = "../../crates/app-ui-rune" }
 anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

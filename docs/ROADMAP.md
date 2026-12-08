@@ -7,8 +7,8 @@
 - [x] Plugin manifest/capability baseline
 
 ## Phase 2 — UI integration
-- [ ] Pin Rune UI revision and patch table
-- [ ] Implement concrete adapter and headless tests
+- [x] Pin Rune UI revision and patch table (ADR 0003)
+- [x] Implement concrete adapter and headless tests (minimal: main window + menu)
 - [ ] Main shell: menu, toolbar, sidebar, split workspace, status bar
 - [ ] Dialogs, secondary windows, system tray
 

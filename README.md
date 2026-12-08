@@ -13,7 +13,8 @@ This repository is a structured starter foundation, not a finished production ap
 | Workspace and crate boundaries | Implemented |
 | Core application model and event bus | Implemented baseline |
 | Configuration, locale and theme models | Implemented baseline |
-| UI adapter contract | Implemented baseline; concrete Rune UI adapter pending |
+| UI adapter contract | Implemented baseline |
+| Rune UI adapter (main window + menu) | Implemented (pinned rev `880390d5`); headless tests pass |
 | Plugin manifest and capability policy | Implemented baseline; process isolation pending |
 | Rune Language runtime integration | Planned behind feature boundary |
 | Native menus, tray, dialogs, multi-window | Platform adapter work required |
@@ -36,5 +37,10 @@ cargo run -p astra-desktop
 - `crates/app-theme`: semantic theme tokens and light/dark mode.
 - `crates/app-plugin-api`: plugin manifest and capability policy.
 - `crates/app-ui-api`: UI-neutral adapter contracts.
+- `crates/app-ui-rune`: concrete Rune UI backend (the only crate depending on Rune UI).
 
-See `docs/` and `AGENTS.md` before changing architecture.
+Run `cargo run -p astra-desktop -- --ui` to open the window; without `--ui` the
+composition root only initializes the core and reports that the adapter is ready.
+
+See `docs/`, `AGENTS.md`, and `docs/decisions/0003-rune-ui-revision.md` before
+changing architecture or bumping the pinned Rune revision.

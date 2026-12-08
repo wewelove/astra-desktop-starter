@@ -1,7 +1,7 @@
 # Development
 
 ## Prerequisites
-- Rust stable toolchain with rustfmt and clippy.
+- Rust 1.99.1 (pinned in `rust-toolchain.toml`, required by the pinned Rune UI revision) with rustfmt and clippy.
 - Platform build tools appropriate to Windows, macOS or Linux.
 - For future Rune UI integration, install the platform graphics/windowing development dependencies documented by the pinned Rune revision.
 

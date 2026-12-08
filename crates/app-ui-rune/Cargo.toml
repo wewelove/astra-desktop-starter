@@ -1,0 +1,9 @@
+[package]
+name = "app-ui-rune"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+app-ui-api = { path = "../app-ui-api" }
+rune.workspace = true

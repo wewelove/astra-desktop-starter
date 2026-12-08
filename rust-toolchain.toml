@@ -1,4 +1,7 @@
 [toolchain]
-channel = "stable"
+# Rune UI at the pinned revision requires Rust 1.99.1 (see
+# docs/decisions/0003-rune-ui-revision.md); older stable compilers fail on
+# the stable `result_option_map_or_default` API used by Rune.
+channel = "1.99.1"
 components = ["rustfmt", "clippy"]
 profile = "minimal"
