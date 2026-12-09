@@ -45,6 +45,16 @@ struct Translations {
     help_welcome_label: &'static str,
     help_about_label: &'static str,
     about_title: &'static str,
+    section_welcome: &'static str,
+    section_workspace: &'static str,
+    section_settings: &'static str,
+    status_ready: &'static str,
+    toolbar_label: &'static str,
+    sidebar_label: &'static str,
+    navigator_label: &'static str,
+    navigator_title: &'static str,
+    workspace_content_label: &'static str,
+    status_bar_label: &'static str,
     about_body: &'static str,
 }
 
@@ -54,6 +64,16 @@ const ENGLISH: Translations = Translations {
     help_welcome_label: "Welcome",
     help_about_label: "About",
     about_title: "About Astra Desktop",
+    section_welcome: "Welcome",
+    section_workspace: "Workspace",
+    section_settings: "Settings",
+    status_ready: "Ready",
+    toolbar_label: "Application toolbar",
+    sidebar_label: "Navigation sidebar",
+    navigator_label: "Workspace navigator",
+    navigator_title: "Navigator",
+    workspace_content_label: "Workspace content",
+    status_bar_label: "Status bar",
     about_body: "Astra Desktop {version}\n\
                 \n\
                 Version: {version}\n\
@@ -69,6 +89,16 @@ const CHINESE: Translations = Translations {
     help_welcome_label: "欢迎",
     help_about_label: "关于",
     about_title: "关于 Astra Desktop",
+    section_welcome: "欢迎",
+    section_workspace: "工作区",
+    section_settings: "设置",
+    status_ready: "就绪",
+    toolbar_label: "应用工具栏",
+    sidebar_label: "导航侧边栏",
+    navigator_label: "工作区导航器",
+    navigator_title: "导航器",
+    workspace_content_label: "工作区内容",
+    status_bar_label: "状态栏",
     about_body: "Astra Desktop {version}\n\
                 \n\
                 版本：{version}\n\
@@ -141,6 +171,54 @@ impl Messages {
         self.strings.about_title
     }
 
+    /// Display label for a sidebar section key such as `"Welcome"`.
+    ///
+    /// Unknown keys are returned unchanged so callers can add sections without
+    /// a catalog entry.
+    pub fn section_label<'a>(&self, key: &'a str) -> &'a str {
+        match key {
+            "Welcome" => self.strings.section_welcome,
+            "Workspace" => self.strings.section_workspace,
+            "Settings" => self.strings.section_settings,
+            other => other,
+        }
+    }
+
+    /// Default status-bar text.
+    pub fn status_ready(&self) -> &'static str {
+        self.strings.status_ready
+    }
+
+    /// Accessibility label of the toolbar.
+    pub fn toolbar_label(&self) -> &'static str {
+        self.strings.toolbar_label
+    }
+
+    /// Accessibility label of the navigation sidebar.
+    pub fn sidebar_label(&self) -> &'static str {
+        self.strings.sidebar_label
+    }
+
+    /// Accessibility label of the workspace navigator.
+    pub fn navigator_label(&self) -> &'static str {
+        self.strings.navigator_label
+    }
+
+    /// Heading of the workspace navigator.
+    pub fn navigator_title(&self) -> &'static str {
+        self.strings.navigator_title
+    }
+
+    /// Accessibility label of the workspace content pane.
+    pub fn workspace_content_label(&self) -> &'static str {
+        self.strings.workspace_content_label
+    }
+
+    /// Accessibility label of the status bar.
+    pub fn status_bar_label(&self) -> &'static str {
+        self.strings.status_bar_label
+    }
+
     /// About dialog body with build details filled in.
     pub fn about_body(
         &self,
@@ -157,6 +235,33 @@ impl Messages {
             .replace("{rune}", rune)
             .replace("{platforms}", platforms)
             .replace("{license}", license)
+    }
+}
+
+/// Picks the best locale from the OS's preferred language list.
+///
+/// Languages are assumed to be ordered most-preferred first. The first entry
+/// whose language has a catalog is chosen (e.g. `zh-TW` selects the Chinese
+/// catalog, returning `zh-CN`). If none match, returns English (`en-US`), so the
+/// result is always a supported locale.
+pub fn best_supported_locale(system_languages: &[String]) -> Locale {
+    for tag in system_languages {
+        let language = tag.split('-').next().unwrap_or_default();
+        match language {
+            "zh" => return Locale::parse("zh-CN").unwrap_or_else(|_| english_locale()),
+            "en" => return Locale::parse("en-US").unwrap_or_else(|_| english_locale()),
+            _ => {}
+        }
+    }
+    english_locale()
+}
+
+fn english_locale() -> Locale {
+    // These tags are constants known valid at compile time; the match keeps the
+    // infallible signature without an `unwrap()`.
+    match Locale::parse("en-US") {
+        Ok(locale) => locale,
+        Err(_) => Locale("en-US".to_owned()),
     }
 }
 
@@ -213,5 +318,56 @@ mod tests {
         assert!(body.contains("1.99.1"));
         assert!(body.contains("880390d5"));
         assert!(body.contains("MIT"));
+    }
+
+    #[test]
+    fn shell_strings_are_localised_english() {
+        let m = Messages::for_locale(&Locale::parse("en-US").unwrap());
+        assert_eq!(m.section_label("Welcome"), "Welcome");
+        assert_eq!(m.section_label("Workspace"), "Workspace");
+        assert_eq!(m.section_label("Settings"), "Settings");
+        assert_eq!(m.status_ready(), "Ready");
+        assert_eq!(m.toolbar_label(), "Application toolbar");
+        assert_eq!(m.sidebar_label(), "Navigation sidebar");
+        assert_eq!(m.navigator_label(), "Workspace navigator");
+        assert_eq!(m.navigator_title(), "Navigator");
+        assert_eq!(m.workspace_content_label(), "Workspace content");
+        assert_eq!(m.status_bar_label(), "Status bar");
+    }
+
+    #[test]
+    fn shell_strings_are_localised_chinese() {
+        let m = Messages::for_locale(&Locale::parse("zh-CN").unwrap());
+        assert_eq!(m.section_label("Welcome"), "欢迎");
+        assert_eq!(m.section_label("Workspace"), "工作区");
+        assert_eq!(m.section_label("Settings"), "设置");
+        assert_eq!(m.status_ready(), "就绪");
+        assert_eq!(m.status_bar_label(), "状态栏");
+    }
+
+    #[test]
+    fn unknown_section_falls_back_to_key() {
+        let m = Messages::for_locale(&Locale::parse("en-US").unwrap());
+        assert_eq!(m.section_label("Unknown"), "Unknown");
+    }
+
+    #[test]
+    fn best_supported_locale_picks_first_supported() {
+        let langs = vec!["fr-FR".to_owned(), "zh-CN".to_owned(), "en-GB".to_owned()];
+        assert_eq!(best_supported_locale(&langs).as_str(), "zh-CN");
+    }
+
+    #[test]
+    fn best_supported_locale_maps_language_variants() {
+        // zh-TW is not a catalog entry, but the zh language is supported.
+        let langs = vec!["zh-TW".to_owned()];
+        assert_eq!(best_supported_locale(&langs).as_str(), "zh-CN");
+    }
+
+    #[test]
+    fn best_supported_locale_defaults_to_english() {
+        let langs = vec!["fr-FR".to_owned(), "de-DE".to_owned()];
+        assert_eq!(best_supported_locale(&langs).as_str(), "en-US");
+        assert_eq!(best_supported_locale(&[]).as_str(), "en-US");
     }
 }

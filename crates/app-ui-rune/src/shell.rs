@@ -26,10 +26,11 @@ impl Default for ShellState {
     fn default() -> Self {
         let locale = DEFAULT_LOCALE.to_owned();
         let welcome_message = messages_for(&locale).welcome().to_owned();
+        let status = messages_for(&locale).status_ready().to_owned();
         Self {
             title: String::new(),
             active_section: "Welcome".to_owned(),
-            status: "Ready".to_owned(),
+            status,
             locale,
             welcome_message,
         }
@@ -53,10 +54,14 @@ impl ShellState {
         self.welcome_message = messages_for(&self.locale).welcome().to_owned();
     }
 
-    /// Changes the shell locale and re-localises the welcome message.
+    /// Changes the shell locale and re-localises the welcome and status text.
+    ///
+    /// `active_section` stays a stable key; only its display label changes.
     pub fn set_locale(&mut self, locale: &str) {
         self.locale = locale.to_owned();
-        self.welcome_message = messages_for(&self.locale).welcome().to_owned();
+        let messages = messages_for(&self.locale);
+        self.welcome_message = messages.welcome().to_owned();
+        self.status = messages.status_ready().to_owned();
     }
 }
 
@@ -84,11 +89,12 @@ pub fn about_text(locale: &str) -> String {
 /// `"workspace-navigator"` and `"workspace-content"` panes), and `"status-bar"`.
 pub fn view(state: &ShellState, _: &mut Cx<ShellState>) -> El {
     let t = tok::theme(true);
+    let messages = messages_for(&state.locale);
 
     let toolbar = row()
         .key("toolbar")
         .role("toolbar")
-        .label("Application toolbar")
+        .label(messages.toolbar_label())
         .h(40.0)
         .px(12.0)
         .gap(12.0)
@@ -98,39 +104,40 @@ pub fn view(state: &ShellState, _: &mut Cx<ShellState>) -> El {
     let sidebar = col()
         .key("sidebar")
         .role("navigation")
-        .label("Navigation sidebar")
+        .label(messages.sidebar_label())
         .w(180.0)
         .py(8.0)
         .gap(4.0)
         .fill(t.card)
         .children(SECTIONS.iter().map(|section| {
             let selected = *section == state.active_section;
+            let label = messages.section_label(section);
             el().key(format!("nav-{}", section.to_ascii_lowercase()))
                 .role("button")
-                .label(*section)
+                .label(label)
                 .checked(selected)
                 .h(28.0)
                 .px(10.0)
                 .fill(if selected { t.indicator } else { t.card })
                 .on_press(move |s: &mut ShellState| s.active_section = (*section).to_owned())
-                .child(text(*section).color(t.text))
+                .child(text(label).color(t.text))
         }));
 
     let navigator = col()
         .key("workspace-navigator")
         .role("list")
-        .label("Workspace navigator")
+        .label(messages.navigator_label())
         .w(220.0)
         .fill(t.bg)
-        .child(text("Navigator").color(t.text));
+        .child(text(messages.navigator_title()).color(t.text));
 
-    let heading = text(state.active_section.as_str())
+    let heading = text(messages.section_label(state.active_section.as_str()))
         .font(type_::TITLE)
         .color(t.text);
     let mut content = col()
         .key("workspace-content")
         .role("main")
-        .label("Workspace content")
+        .label(messages.workspace_content_label())
         .grow(1.0)
         .min_h(0.0)
         .gap(8.0)
@@ -162,7 +169,7 @@ pub fn view(state: &ShellState, _: &mut Cx<ShellState>) -> El {
     let status_bar = row()
         .key("status-bar")
         .role("status")
-        .label("Status bar")
+        .label(messages.status_bar_label())
         .h(24.0)
         .px(12.0)
         .fill(t.card)

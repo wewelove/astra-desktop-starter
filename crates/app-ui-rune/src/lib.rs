@@ -36,6 +36,7 @@ pub struct RuneUiAdapter {
     menu: MenuModel,
     secondary_windows: Vec<SecondaryWindowSpec>,
     locale: String,
+    locale_explicit: bool,
 }
 
 impl Default for RuneUiAdapter {
@@ -52,18 +53,42 @@ impl RuneUiAdapter {
             menu: MenuModel { items: Vec::new() },
             secondary_windows: Vec::new(),
             locale: shell::DEFAULT_LOCALE.to_owned(),
+            locale_explicit: false,
         }
     }
 
     /// Sets the locale used for the shell's localised strings (menus, welcome,
-    /// About). Invalid tags fall back to English.
+    /// About). Invalid tags fall back to English. An explicit locale overrides
+    /// automatic system-language detection.
     pub fn set_locale(&mut self, locale: &str) {
         self.locale = locale.to_owned();
+        self.locale_explicit = true;
     }
 
     /// Returns the configured locale tag.
     pub fn locale(&self) -> &str {
         &self.locale
+    }
+
+    /// Detects the best supported locale from the OS preferred languages.
+    ///
+    /// Uses Rune UI's `system_languages` (the pinned revision queries the OS
+    /// directly; safe before any window exists). Falls back to English when no
+    /// preferred language has a catalog.
+    pub fn detect_system_locale() -> String {
+        app_i18n::best_supported_locale(&rune::system_languages())
+            .as_str()
+            .to_owned()
+    }
+
+    /// Returns the effective locale: the explicit one if set, otherwise the
+    /// detected system locale.
+    fn effective_locale(&self) -> String {
+        if self.locale_explicit {
+            self.locale.clone()
+        } else {
+            Self::detect_system_locale()
+        }
     }
 
     /// Returns the currently configured window specification, if any.
@@ -123,12 +148,16 @@ impl RuneUiAdapter {
         // allocation, not a per-frame or per-window leak).
         let title: &'static str = Box::leak(spec.title.clone().into_boxed_str());
         let size = (spec.width as f32, spec.height as f32);
+        let locale = self.effective_locale();
+        // Tell Rune UI which language the app is in so its own menu labels and
+        // standard items are named accordingly where the platform allows.
+        rune::labels::set_locale(&locale);
         let app_spec = AppSpec::new(title, size, ShellState::default, shell::view);
         let mut initial = ShellState {
             title: spec.title.clone(),
             ..ShellState::default()
         };
-        initial.set_locale(&self.locale);
+        initial.set_locale(&locale);
         let mut app = App::new(app_spec).init(move || initial);
 
         for secondary in &self.secondary_windows {
@@ -158,7 +187,7 @@ impl RuneUiAdapter {
 
         // The Help menu (Welcome / About) is part of the application shell and
         // is always present, independent of the dynamic MenuModel items.
-        for item in menu::help_menu_items(&self.locale) {
+        for item in menu::help_menu_items(&locale) {
             app = app.menu_item(item);
         }
 
@@ -415,6 +444,31 @@ mod tests {
         assert_eq!(adapter.locale(), "zh-CN");
         assert_eq!(runtime.state.locale, "zh-CN");
         assert!(runtime.state.welcome_message.contains("欢迎"));
+    }
+
+    #[test]
+    fn detected_system_locale_is_supported() {
+        let tag = RuneUiAdapter::detect_system_locale();
+        assert!(
+            tag == "en-US" || tag == "zh-CN",
+            "detected locale must be in the catalog, got {tag}"
+        );
+    }
+
+    #[test]
+    fn shell_section_labels_follow_locale() {
+        let mut adapter = RuneUiAdapter::new();
+        adapter.set_locale("zh-CN");
+        adapter.create_window(main_window()).expect("create window");
+        let mut runtime = adapter
+            .headless_runtime(Env::new(true, 1.0))
+            .expect("headless runtime");
+        runtime.frame(0.0);
+        // Sidebar keys stay stable for hit testing; labels are localised.
+        assert!(runtime.find("nav-welcome").is_some());
+        assert!(runtime.find("nav-settings").is_some());
+        assert_eq!(runtime.state.active_section, "Welcome");
+        assert_eq!(runtime.state.status, "就绪");
     }
 
     #[test]

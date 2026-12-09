@@ -25,7 +25,11 @@ fn main() -> anyhow::Result<()> {
     );
 
     let mut ui = RuneUiAdapter::new();
-    ui.set_locale(&config.locale);
+    // Only honour an explicitly configured locale; otherwise let the adapter
+    // detect the OS preferred language (falling back to English).
+    if config.locale != AppConfig::default().locale {
+        ui.set_locale(&config.locale);
+    }
     ui.create_window(WindowSpec {
         title: app.name().to_owned(),
         kind: WindowKind::Main,

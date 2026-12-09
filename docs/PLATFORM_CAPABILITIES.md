@@ -48,11 +48,22 @@ Track tested OS versions, display servers, GPU/driver, and test date in release 
   tested; the rendered welcome node (`workspace-welcome`) is present in the
   headless tree. Real native menu activation and the About modal still need a
   manual click per OS.
-- i18n: welcome text, Help labels and the About dialog are sourced from
-  `app-i18n` (`en-US`, `zh-CN`, English fallback). The workspace welcome message
-  re-localises at runtime via `ShellState::set_locale`; native menu labels are
-  generated at build time from the adapter locale and change on restart (or via
-  `AppHandle::set_menu` once wired).
+- i18n: all shell strings (welcome, Help labels, About dialog, sidebar
+  section names, status bar, toolbar/sidebar/navigator/content labels) are
+  sourced from `app-i18n` (`en-US`, `zh-CN`, English fallback). Section keys
+  stay stable for hit testing; only display labels localise.
+- System language auto-detection: when no locale is configured, the adapter
+  calls Rune UI's `system_languages()` and picks the first catalog-supported
+  language (`best_supported_locale`), falling back to English. On this Windows
+  host the detected locale was `zh-CN`, and the headless tree rendered Chinese
+  section names, welcome text and status bar. Note: the headless renderer logs
+  `ICU4X data error: No segmentation model for complex script` because the
+  pinned Rune revision ships no CJK segmentation model; it is a warning, not a
+  failure — text still renders.
+- The workspace welcome/status text re-localises at runtime via
+  `ShellState::set_locale`; native menu labels are generated at build time from
+  the adapter locale and change on restart (or via `AppHandle::set_menu` once
+  wired).
 - CI now runs format, clippy, tests and the headless `--tree` smoke on Windows,
   macOS and Linux with the pinned Rust 1.99.1 toolchain. This proves those
   builds and the render path; it does not replace the manual checks listed in
