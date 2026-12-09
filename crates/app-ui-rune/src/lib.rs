@@ -327,6 +327,40 @@ mod tests {
     }
 
     #[test]
+    fn headless_secondary_window_lifecycle() {
+        let mut adapter = RuneUiAdapter::new();
+        adapter.create_window(main_window()).expect("create window");
+        adapter
+            .register_secondary_window(SecondaryWindowSpec {
+                key: "inspector".to_owned(),
+                title: "Inspector".to_owned(),
+                width: 320,
+                height: 200,
+            })
+            .expect("register secondary");
+
+        let mut runtime = adapter
+            .headless_runtime(Env::new(true, 1.0))
+            .expect("headless runtime");
+        runtime.frame(0.0);
+
+        assert!(
+            runtime.shared_window_keys().contains(&"inspector"),
+            "secondary window key must be registered"
+        );
+        runtime
+            .with_window("inspector", |window| {
+                window.frame(0.0);
+                assert!(window.find("secondary-window").is_some());
+            })
+            .expect("secondary window runtime");
+
+        assert!(runtime.request_close_window("inspector"));
+        runtime.frame(1.0 / 60.0);
+        assert!(runtime.find("shell").is_some(), "main window stays alive");
+    }
+
+    #[test]
     fn secondary_window_registration_rejects_empty_and_duplicate_keys() {
         let mut adapter = RuneUiAdapter::new();
 
