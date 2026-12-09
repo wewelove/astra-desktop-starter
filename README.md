@@ -47,4 +47,5 @@ Run `cargo run -p astra-desktop -- --ui` to open the window; without `--ui` the
 composition root only initializes the core and reports that the adapter is ready.
 
 See `docs/`, `AGENTS.md`, and `docs/decisions/0003-rune-ui-revision.md` before
-changing architecture or bumping the pinned Rune revision.
+changing architecture or bumping the pinned Rune revision. Known accepted gaps
+are logged in `docs/ISSUES.md`.

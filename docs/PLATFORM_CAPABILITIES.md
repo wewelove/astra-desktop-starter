@@ -59,7 +59,7 @@ Track tested OS versions, display servers, GPU/driver, and test date in release 
   section names, welcome text and status bar. Note: the headless renderer logs
   `ICU4X data error: No segmentation model for complex script` because the
   pinned Rune revision ships no CJK segmentation model; it is a warning, not a
-  failure — text still renders.
+  failure — text still renders. Tracked as `ISSUE-0001` in `docs/ISSUES.md`.
 - Runtime language switching: the built-in Help > Language menu offers
   `English` and `中文`. Picking one locks the locale (`ShellState::apply_user_locale`)
   and rebuilds the native menus via `AppHandle::set_menu`, so menu labels and
