@@ -15,8 +15,8 @@ mod shell;
 mod tray;
 mod windows;
 
-pub use menu::{HELP_ABOUT_ID, HELP_MENU_TITLE, HELP_WELCOME_ID, help_entries};
-pub use shell::{ShellState, WELCOME_TEXT, about_text};
+pub use menu::{HELP_ABOUT_ID, HELP_MENU_TITLE, HELP_WELCOME_ID, help_entry_ids};
+pub use shell::{DEFAULT_LOCALE, ShellState, about_text, messages_for};
 pub use tray::TrayItemSpec;
 pub use windows::SecondaryWindowSpec;
 
@@ -35,6 +35,7 @@ pub struct RuneUiAdapter {
     window: Option<WindowSpec>,
     menu: MenuModel,
     secondary_windows: Vec<SecondaryWindowSpec>,
+    locale: String,
 }
 
 impl Default for RuneUiAdapter {
@@ -50,7 +51,19 @@ impl RuneUiAdapter {
             window: None,
             menu: MenuModel { items: Vec::new() },
             secondary_windows: Vec::new(),
+            locale: shell::DEFAULT_LOCALE.to_owned(),
         }
+    }
+
+    /// Sets the locale used for the shell's localised strings (menus, welcome,
+    /// About). Invalid tags fall back to English.
+    pub fn set_locale(&mut self, locale: &str) {
+        self.locale = locale.to_owned();
+    }
+
+    /// Returns the configured locale tag.
+    pub fn locale(&self) -> &str {
+        &self.locale
     }
 
     /// Returns the currently configured window specification, if any.
@@ -111,10 +124,11 @@ impl RuneUiAdapter {
         let title: &'static str = Box::leak(spec.title.clone().into_boxed_str());
         let size = (spec.width as f32, spec.height as f32);
         let app_spec = AppSpec::new(title, size, ShellState::default, shell::view);
-        let initial = ShellState {
+        let mut initial = ShellState {
             title: spec.title.clone(),
             ..ShellState::default()
         };
+        initial.set_locale(&self.locale);
         let mut app = App::new(app_spec).init(move || initial);
 
         for secondary in &self.secondary_windows {
@@ -144,7 +158,7 @@ impl RuneUiAdapter {
 
         // The Help menu (Welcome / About) is part of the application shell and
         // is always present, independent of the dynamic MenuModel items.
-        for item in menu::help_menu_items() {
+        for item in menu::help_menu_items(&self.locale) {
             app = app.menu_item(item);
         }
 
@@ -344,24 +358,28 @@ mod tests {
 
     #[test]
     fn help_menu_has_welcome_and_about_entries() {
-        let entries = help_entries();
-        assert_eq!(
-            entries,
-            &[(HELP_WELCOME_ID, "Welcome"), (HELP_ABOUT_ID, "About")]
-        );
+        assert_eq!(help_entry_ids(), &[HELP_WELCOME_ID, HELP_ABOUT_ID]);
         assert_eq!(HELP_MENU_TITLE, "Help");
-        // The menu builds against the pinned revision without panicking.
-        let _ = super::menu::help_menu_items();
+        // The menu builds for both locales against the pinned revision.
+        let _ = super::menu::help_menu_items("en-US");
+        let _ = super::menu::help_menu_items("zh-CN");
     }
 
     #[test]
     fn about_text_reports_technical_information() {
-        let text = about_text();
+        let text = about_text("en-US");
         assert!(text.contains("Astra Desktop"));
         assert!(text.contains(env!("CARGO_PKG_VERSION")));
         assert!(text.contains("Rust: 1.99.1"));
         assert!(text.contains("Rune UI revision: 880390d5"));
         assert!(text.contains("License: MIT"));
+    }
+
+    #[test]
+    fn about_text_is_localised() {
+        let zh = about_text("zh-CN");
+        assert!(zh.contains("版本："));
+        assert!(zh.contains("Rune UI 修订：880390d5"));
     }
 
     #[test]
@@ -373,7 +391,30 @@ mod tests {
         };
         state.show_welcome();
         assert_eq!(state.active_section, "Welcome");
-        assert_eq!(state.welcome_message, WELCOME_TEXT);
+        assert_eq!(state.welcome_message, messages_for("en-US").welcome());
+    }
+
+    #[test]
+    fn locale_switch_relocalises_welcome_message() {
+        let mut state = ShellState::default();
+        assert!(state.welcome_message.contains("Welcome to Astra Desktop"));
+        state.set_locale("zh-CN");
+        assert!(state.welcome_message.contains("欢迎"));
+        state.set_locale("fr-FR");
+        assert!(state.welcome_message.contains("Welcome to Astra Desktop"));
+    }
+
+    #[test]
+    fn adapter_builds_with_locale() {
+        let mut adapter = RuneUiAdapter::new();
+        adapter.set_locale("zh-CN");
+        adapter.create_window(main_window()).expect("create window");
+        let runtime = adapter
+            .headless_runtime(Env::new(true, 1.0))
+            .expect("headless runtime");
+        assert_eq!(adapter.locale(), "zh-CN");
+        assert_eq!(runtime.state.locale, "zh-CN");
+        assert!(runtime.state.welcome_message.contains("欢迎"));
     }
 
     #[test]

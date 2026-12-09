@@ -25,6 +25,7 @@ fn main() -> anyhow::Result<()> {
     );
 
     let mut ui = RuneUiAdapter::new();
+    ui.set_locale(&config.locale);
     ui.create_window(WindowSpec {
         title: app.name().to_owned(),
         kind: WindowKind::Main,

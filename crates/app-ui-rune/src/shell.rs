@@ -3,15 +3,12 @@
 //! All surfaces are ordinary Rune elements so they can be built and inspected
 //! headlessly. No OS handles or framework types leave this module.
 
+use app_i18n::Messages;
 use rune::tok::{self, type_};
 use rune::{Cx, El, col, el, row, text};
 
-/// Welcome message shown in the workspace when the Welcome section is active.
-///
-/// Kept here so the Help > Welcome menu action and the workspace view agree on
-/// the text. It is not translatable yet; locale handling is separate work.
-pub const WELCOME_TEXT: &str =
-    "Welcome to Astra Desktop. Use the Help menu to revisit this page or open About.";
+/// Default locale used when none is configured.
+pub const DEFAULT_LOCALE: &str = "en-US";
 
 /// State owned by the shell view.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,29 +16,47 @@ pub struct ShellState {
     pub title: String,
     pub active_section: String,
     pub status: String,
+    /// BCP-47 locale tag controlling the shell's localised strings.
+    pub locale: String,
     /// Message rendered by the workspace when `active_section` is `"Welcome"`.
     pub welcome_message: String,
 }
 
 impl Default for ShellState {
     fn default() -> Self {
+        let locale = DEFAULT_LOCALE.to_owned();
+        let welcome_message = messages_for(&locale).welcome().to_owned();
         Self {
             title: String::new(),
             active_section: "Welcome".to_owned(),
             status: "Ready".to_owned(),
-            welcome_message: WELCOME_TEXT.to_owned(),
+            locale,
+            welcome_message,
         }
     }
 }
 
+/// Returns the [`Messages`] for a locale tag, falling back to English on an
+/// invalid tag.
+pub fn messages_for(locale: &str) -> Messages {
+    Messages::for_locale_tag(locale)
+}
+
 impl ShellState {
-    /// Switches the workspace to the Welcome section and restores its message.
+    /// Switches the workspace to the Welcome section and refreshes its message
+    /// for the current locale.
     ///
     /// This is the logic behind the Help > Welcome menu item, separated from
     /// the menu wiring so it is testable without a display server.
     pub fn show_welcome(&mut self) {
         self.active_section = "Welcome".to_owned();
-        self.welcome_message = WELCOME_TEXT.to_owned();
+        self.welcome_message = messages_for(&self.locale).welcome().to_owned();
+    }
+
+    /// Changes the shell locale and re-localises the welcome message.
+    pub fn set_locale(&mut self, locale: &str) {
+        self.locale = locale.to_owned();
+        self.welcome_message = messages_for(&self.locale).welcome().to_owned();
     }
 }
 
@@ -50,19 +65,15 @@ const SECTIONS: &[&str] = &["Welcome", "Workspace", "Settings"];
 /// Technical information shown by the About dialog, similar to VS Code's About.
 ///
 /// Reports the crate version, pinned Rust toolchain and pinned Rune UI revision
-/// so support can identify the exact build.
-pub fn about_text() -> String {
-    format!(
-        "Astra Desktop {version}\n\
-         \n\
-         Version: {version}\n\
-         Rust: {rust}\n\
-         Rune UI revision: {rune}\n\
-         Platforms: Windows, macOS, Linux\n\
-         License: MIT",
-        version = env!("CARGO_PKG_VERSION"),
-        rust = "1.99.1",
-        rune = "880390d5",
+/// so support can identify the exact build. `locale` selects the localised
+/// text (falling back to English).
+pub fn about_text(locale: &str) -> String {
+    messages_for(locale).about_body(
+        env!("CARGO_PKG_VERSION"),
+        "1.99.1",
+        "880390d5",
+        "Windows, macOS, Linux",
+        "MIT",
     )
 }
 

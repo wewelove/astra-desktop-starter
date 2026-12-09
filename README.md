@@ -15,6 +15,7 @@ This repository is a structured starter foundation, not a finished production ap
 | Configuration, locale and theme models | Implemented baseline |
 | UI adapter contract | Implemented baseline |
 | Rune UI adapter (main window + menu, Help > Welcome/About) | Implemented (pinned rev `880390d5`); headless tests pass |
+| Localised UI strings (en-US, zh-CN, English fallback) | Implemented in `app-i18n` |
 | Plugin manifest and capability policy | Implemented; process isolation + audit logging |
 | Rune Language runtime integration | Planned behind feature boundary |
 | Native menus, tray, dialogs, multi-window | Platform adapter work required |
@@ -33,7 +34,7 @@ cargo run -p astra-desktop
 - `apps/desktop`: composition root and executable.
 - `crates/app-core`: domain state, events and application lifecycle.
 - `crates/app-config`: validated configuration model.
-- `crates/app-i18n`: locale identifiers and message lookup boundary.
+- `crates/app-i18n`: locale identifiers and localised message catalog (en-US, zh-CN, English fallback).
 - `crates/app-theme`: semantic theme tokens and light/dark mode.
 - `crates/app-plugin-api`: plugin manifest and capability policy.
 - `crates/app-plugin-protocol`: shared v1 IPC wire types and validation.
