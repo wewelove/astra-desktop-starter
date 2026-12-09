@@ -9,6 +9,7 @@ members = [
   "crates/app-plugin-api",
   "crates/app-ui-api",
   "crates/app-ui-rune",
+  "crates/app-script-runtime",
 ]
 
 [workspace.package]

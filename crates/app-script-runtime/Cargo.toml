@@ -1,0 +1,13 @@
+[package]
+name = "app-script-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+script-runtime = ["dep:rune-lang"]
+
+[dependencies]
+thiserror.workspace = true
+rune-lang = { package = "rune", version = "0.14.2", optional = true }
