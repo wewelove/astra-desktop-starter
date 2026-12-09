@@ -28,7 +28,12 @@ The adapter translates UI-neutral models and commands to Rune UI. Do not leak Ru
 2. Rune Language scripts: embedded runtime, restricted host API and explicit capability grants.
 3. Out-of-process plugins: IPC boundary, independent crash/resource isolation and protocol versioning.
 
-Never treat a script sandbox as equivalent to process isolation. Native dynamic libraries are trusted code and should not be loaded from arbitrary plugin directories.
+Implementation map:
+- `app-script-runtime` (feature-gated) embeds Rune Language with an instruction budget.
+- `app-module-registry` holds capability-gated built-in function descriptors.
+- `app-plugin-host` owns the out-of-process lifecycle and a versioned v1 JSON-line protocol. The pure protocol core validates every untrusted line (version, plugin id, nonce, 64 KiB cap) before use; grants are default deny and the executable path is caller-supplied.
+
+Never treat a script sandbox as equivalent to process isolation. Native dynamic libraries are trusted code and should not be loaded from arbitrary plugin directories. Real plugin binaries are not shipped; a separate SDK must implement the v1 protocol to exercise the IPC end-to-end.
 
 ## Desktop shell composition
 

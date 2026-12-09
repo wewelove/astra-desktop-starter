@@ -16,3 +16,11 @@
   is installed into a script only when its required capability is in the
   plugin's granted set. Built-in bodies are safe integer stubs with no real IO;
   never replace them with raw-handle operations without re-review.
+- `app-plugin-host` runs third-party extensions out of process with a v1
+  newline-delimited JSON protocol. Every incoming line is untrusted: protocol
+  version, plugin id, nonce and a 64 KiB size cap are validated before use.
+  Capabilities are default deny (`PluginHost::plan_grants`), and the executable
+  path is always supplied by the caller — plugin manifests never choose which
+  binary runs. Plugin code is never loaded into the main process. Real plugin
+  binaries are not shipped; a separate SDK must implement the v1 protocol
+  before these processes can be exercised end-to-end.
