@@ -33,11 +33,35 @@ fn main() -> anyhow::Result<()> {
     })?;
     ui.set_application_menu(MenuModel { items: Vec::new() })?;
 
-    if env::args().any(|arg| arg == "--ui") {
+    // Rune's headless agent-tooling flags make App::run render without a
+    // display server. Forward them so CI can smoke-test the real render path
+    // on every platform without opening a window.
+    const HEADLESS_FLAGS: &[&str] = &[
+        "--snap",
+        "--tree",
+        "--list-scenes",
+        "--list-windows",
+        "--list-stories",
+        "--trace",
+        "--script",
+        "--strip",
+        "--video",
+        "--desktop",
+        "--html",
+    ];
+    let args: Vec<String> = env::args().collect();
+    let should_run = args.iter().any(|arg| {
+        arg == "--ui"
+            || HEADLESS_FLAGS
+                .iter()
+                .any(|flag| arg == flag || arg.starts_with(&format!("{flag}=")))
+    });
+
+    if should_run {
         ui.run()?;
     } else {
         println!(
-            "{} core initialized. Rune UI adapter ready; pass --ui to open the window.",
+            "{} core initialized. Rune UI adapter ready; pass --ui to open the window, or a Rune headless flag (e.g. --tree) to smoke-test rendering.",
             app.name()
         );
     }

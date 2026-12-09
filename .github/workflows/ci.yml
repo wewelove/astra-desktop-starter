@@ -12,8 +12,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      # Pinned in rust-toolchain.toml: the pinned Rune UI revision requires
+      # Rust 1.99.1 (see docs/decisions/0003-rune-ui-revision.md). Do not use
+      # @stable here — a newer/older stable would break the pinned revision.
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: '1.99.1'
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - name: Format
@@ -22,3 +26,9 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
         run: cargo test --workspace
+      - name: Headless render smoke test
+        # Rune's --tree renders the real GPU/render path without a display
+        # server. This is a smoke test only: native menu activation, tray
+        # clicks, IME, DPI and accessibility still need manual platform runs
+        # (see docs/PLATFORM_SMOKE_TESTS.md).
+        run: cargo run -p astra-desktop -- --tree ${{ runner.temp }}/astra-tree.json

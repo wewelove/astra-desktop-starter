@@ -42,3 +42,9 @@ Track tested OS versions, display servers, GPU/driver, and test date in release 
   running app and still needs a manual click smoke test.
 - `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --
   -D warnings` and `cargo test --workspace` all pass.
+- Headless render smoke (`cargo run -p astra-desktop -- --tree <file>`) completed
+  on Windows with GPU `Intel UHD Graphics 630` (wgpu/Dx12) on 2026-12-09.
+- CI now runs format, clippy, tests and the headless `--tree` smoke on Windows,
+  macOS and Linux with the pinned Rust 1.99.1 toolchain. This proves those
+  builds and the render path; it does not replace the manual checks listed in
+  `docs/PLATFORM_SMOKE_TESTS.md`.

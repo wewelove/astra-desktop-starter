@@ -21,6 +21,7 @@
 - [x] Out-of-process plugin host and versioned IPC (v1 JSON-line protocol, default-deny grants, caller-supplied executable)
 
 ## Phase 4 — Production readiness
-- [ ] Windows/macOS/Linux CI and manual smoke tests
-- [ ] Accessibility, IME, DPI and GPU fallback validation
-- [ ] Packaging, signing, update and crash-reporting strategy
+- [x] Windows/macOS/Linux CI with pinned toolchain and headless render smoke test
+- [ ] Manual platform smoke tests (checklist in docs/PLATFORM_SMOKE_TESTS.md; real desktop runs pending)
+- [ ] Accessibility, IME, DPI and GPU fallback validation (pending real hardware/AT)
+- [x] Packaging, signing, update and crash-reporting strategy documented (docs/RELEASE_STRATEGY.md; credentials/services not configured)
