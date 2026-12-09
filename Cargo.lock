@@ -224,6 +224,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-plugin-host"
+version = "0.1.0"
+dependencies = [
+ "app-plugin-api",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "app-script-runtime"
 version = "0.1.0"
 dependencies = [

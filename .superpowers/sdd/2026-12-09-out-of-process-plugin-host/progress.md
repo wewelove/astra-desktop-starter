@@ -1,0 +1,7 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-12-09-out-of-process-plugin-host.md
+
+Pre-flight: Task 2 consumes Task 1's protocol types and `ProtocolError`; names match. Task 3 is documentation only.
+
+Ruling: Work on main branch — user asked to continue Phase 3.3 and has repeatedly committed/pushed directly to main. Cost if wrong: no isolation, but each task is committed and verifiable.
+
+Ruling: Tests never spawn a real plugin binary; launch errors are verified with a nonexistent path and grant decisions via a pure `plan_grants()` helper. — Security model forbids executing arbitrary plugin code in tests. — Cost if wrong: actual stdio round-trip with a real plugin is unverified and needs an integration smoke test with a shipped SDK binary.
