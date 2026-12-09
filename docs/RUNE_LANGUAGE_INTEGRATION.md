@@ -23,16 +23,37 @@ is linked.
 
 ## Host API
 
-`ScriptRuntime::new(budget)` creates a runtime with one approved native
-function, `add(i64, i64) -> i64`, and a bounded instruction budget. Raw
-filesystem, network, process and application internals are not exposed.
-`run(source, a, b)` compiles the supplied in-memory source, executes `main`,
-and converts failures into typed `ScriptError` variants (`Compile`, `Runtime`,
-`Limit`). Script failures are plugin failures, not process failures.
+`ScriptRuntime::new(budget)` creates a runtime with no granted capabilities
+(only the pure `add` helper), and a bounded instruction budget.
+`ScriptRuntime::with_registry(budget, granted)` installs only the built-ins
+available to a plugin's granted capabilities. Raw filesystem, network, process
+and application internals are not exposed. `run(source, a, b)` compiles the
+supplied in-memory source, executes `main`, and converts failures into typed
+`ScriptError` variants (`Compile`, `Runtime`, `Limit`). Script failures are
+plugin failures, not process failures.
+
+## Built-in module registry
+
+`crates/app-module-registry` is framework-agnostic (depends only on
+`app-plugin-api`) and holds descriptors mapping stable function names to the
+capability required to call them:
+
+| Function | Required capability |
+|---|---|
+| `add` | none (pure helper) |
+| `notify` | `Notifications` |
+| `read_workspace` | `ReadWorkspace` |
+| `network_fetch` | `Network` |
+
+Default deny: a function with a required capability is installed only when that
+capability is in the plugin's granted set. The Rune bodies in
+`app-script-runtime` are deterministic integer stubs — they perform no real IO.
+Duplicate registration and unknown names are typed `RegistryError`s.
 
 Tests cover: approved script result; compile error; unknown host function;
 infinite loop hitting the budget; zero budget rejected; disabled behavior when
-the feature is off.
+the feature is off; empty grants exposing only `add`; granted capability
+exposing its function while other functions remain denied.
 
 ## Security caveat
 

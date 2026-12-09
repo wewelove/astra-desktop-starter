@@ -9,3 +9,7 @@ Ruling: Registry bodies are deterministic stubs returning integers, not real IO 
 Task 1: Ruling: `BuiltinFunction` is `Clone` not `Copy` because `Capability` is not `Copy`; `is_available_to` borrows the capability and iterators clone after filter/find (clippy `iter_overeager_cloned`). — Cost if wrong: none.
 
 Task 1: complete (commits 2e660fb..18a6723, tests: `cargo test -p app-module-registry` → 4 passed RED→GREEN; full suite + fmt + clippy green).
+
+Task 2: Ruling: all built-in Rune stubs share `(i64, i64) -> i64` so one registration loop works; tests updated from unary to binary calls. — Simplifies the default-deny materializer; no real IO by design. — Cost if wrong: none.
+
+Task 2: complete (commits 18a6723..cf2f3b5, tests: feature-on `cargo test -p app-script-runtime --features script-runtime` → 7 passed RED→GREEN; full suite + fmt + clippy green).

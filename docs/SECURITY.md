@@ -12,3 +12,7 @@
   `app-script-runtime` are best-effort host limits, not a sandbox: never enable
   arbitrary third-party scripts until capability enforcement, process isolation
   and audit logging are in place (see `docs/RUNE_LANGUAGE_INTEGRATION.md`).
+- `app-module-registry` applies default deny to built-in functions: a function
+  is installed into a script only when its required capability is in the
+  plugin's granted set. Built-in bodies are safe integer stubs with no real IO;
+  never replace them with raw-handle operations without re-review.

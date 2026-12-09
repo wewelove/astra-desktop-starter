@@ -17,7 +17,7 @@
 
 ## Phase 3 — Extensibility
 - [x] Rune Language runtime crate (feature-gated; narrow `add` host API; instruction budget; tests)
-- [ ] Built-in module registry
+- [x] Built-in module registry (capability-gated descriptors; default deny; runtime installs only granted functions)
 - [ ] Out-of-process plugin host and versioned IPC
 
 ## Phase 4 — Production readiness
