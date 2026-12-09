@@ -13,6 +13,7 @@ members = [
   "crates/app-module-registry",
   "crates/app-plugin-host",
   "crates/app-plugin-protocol",
+  "crates/app-plugin-sdk",
 ]
 
 [workspace.package]

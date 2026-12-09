@@ -246,6 +246,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-plugin-sdk"
+version = "0.1.0"
+dependencies = [
+ "app-plugin-api",
+ "app-plugin-protocol",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
 name = "app-script-runtime"
 version = "0.1.0"
 dependencies = [
