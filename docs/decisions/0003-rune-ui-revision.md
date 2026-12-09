@@ -33,10 +33,17 @@ Implemented and covered by headless tests against the pinned revision:
 - Native modal message dialogs (`rune::MessageDialog`) are wired as
   `RuneUiAdapter::show_message`. Tests do not invoke `show()` because it blocks
   on a real desktop; upstream unit tests cover button/result mapping.
+- Shared secondary windows: registered via `App::shared_window`; a headless
+  test proves the key is listed, the view renders, and closing the secondary
+  window leaves the main shell alive.
+- System tray: `RuneUiAdapter::enable_tray` builds `TraySpec` from a pure-code
+  `TrayIcon::rgba` and calls `Tray::new` only when explicitly requested;
+  validation of invalid specs is tested before any OS resource is created.
 
-Explicitly not implemented yet: secondary windows, system tray, file dialogs,
-native menu activation on real windows, IME, accessibility on real assistive
-technology, DPI and GPU fallback. These are listed in
+Explicitly not implemented yet: file dialogs, native menu activation on real
+windows, IME, accessibility on real assistive technology, DPI and GPU fallback.
+Real system-tray icon clicks and cross-platform window lifecycle are still
+pending manual smoke tests; see `docs/PLATFORM_CAPABILITIES.md`. These are listed in
 `docs/PLATFORM_CAPABILITIES.md` as pending and must not be claimed as supported
 before a platform smoke test.
 

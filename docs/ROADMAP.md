@@ -11,7 +11,8 @@
 - [x] Implement concrete adapter and headless tests (minimal: main window + menu)
 - [x] Main shell: menu, toolbar, sidebar, split workspace, status bar (headless tree/input tests)
 - [x] Native modal message dialogs (wired; live click pending; see PLATFORM_CAPABILITIES.md)
-- [ ] Secondary windows and system tray (next)
+- [x] Secondary windows (shared state; headless open/close lifecycle tests pass)
+- [x] System tray wiring (opt-in; pure-code icon; invalid specs rejected in tests; live click pending)
 - [ ] Platform smoke tests on macOS/Linux for implemented surfaces
 
 ## Phase 3 — Extensibility

@@ -12,11 +12,11 @@ Linux is **not** evidence of runtime support there.
 | Native menu integration | Implemented via `rune::MenuItem`; activation not clicked interactively | Pending runtime verification | Pending runtime verification |
 | Core shell (toolbar/sidebar/split workspace/status bar) | Implemented; headless tree + input tests pass | Pending runtime verification | Pending runtime verification |
 | Native modal message dialogs | `MessageDialog` wired; upstream maps Win32 TaskDialog/MessageBox; live click pending | Pending runtime verification | Pending runtime verification (requires zenity/kdialog) |
-| System tray | Not implemented | Not implemented | Not implemented; desktop-environment variance |
+| System tray | Wired via `Tray::new` with a pure-code icon; opt-in; invalid specs validated in tests; real icon click pending | Wiring compiles; runtime verification pending | Wiring compiles; runtime pending (desktop-environment variance) |
 | File dialogs | Not implemented | Not implemented | Not implemented |
 | IME/input methods | Verify | Verify | Verify |
 | Accessibility | Headless tree roles verified (Toolbar/Navigation/Main/Status) | Verify VoiceOver | Verify AT-SPI |
-| Multi-window lifecycle | Verify | Verify | Verify |
+| Multi-window lifecycle | Shared secondary window registered; headless open/close/reopen lifecycle test passes | Wiring compiles; runtime verification pending | Wiring compiles; runtime verification pending |
 | HiDPI/mixed scaling | Verify | Verify | Verify |
 
 Track tested OS versions, display servers, GPU/driver, and test date in release evidence.
@@ -31,3 +31,14 @@ Track tested OS versions, display servers, GPU/driver, and test date in release 
 - Native message dialogs are deliberately **not** invoked from tests because
   they block the test process; upstream unit tests cover button/result mapping
   and headless suppression.
+
+## Verification evidence (2026-12-09, Windows)
+
+- Secondary windows: headless runtime lists the registered key, renders the
+  `"secondary-window"` view, and closing it leaves the main shell alive.
+- System tray: invalid ids, empty item lists, empty labels and duplicate item
+  ids are rejected before `Tray::new`; no real tray icon is created in tests.
+  A real tray icon is only created by the explicit `enable_tray` call in a
+  running app and still needs a manual click smoke test.
+- `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --
+  -D warnings` and `cargo test --workspace` all pass.
