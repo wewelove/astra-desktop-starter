@@ -11,10 +11,14 @@
 //! the pinned revision.
 
 mod shell;
+mod tray;
 mod windows;
 
 pub use shell::ShellState;
+pub use tray::TrayItemSpec;
 pub use windows::SecondaryWindowSpec;
+
+use rune::Tray;
 
 use app_ui_api::{MenuAdapter, MenuModel, SystemTheme, UiAdapter, UiError, WindowSpec};
 use rune::{App, AppSpec, Env, MenuItem, MessageDialog, Runtime, SharedWindowSpec, Tx};
@@ -156,6 +160,21 @@ impl RuneUiAdapter {
         })?;
         let size = (spec.width as f32, spec.height as f32);
         Ok(self.build_app()?.headless_runtime(size, env))
+    }
+
+    /// Creates a system tray with the given id, title and menu items.
+    ///
+    /// The tray is opt-in: nothing happens unless this method is called.
+    /// Invalid specifications are rejected before any OS resource is created.
+    /// The returned [`Tray`] must be kept alive by the caller for the icon to
+    /// remain visible.
+    pub fn enable_tray(
+        &self,
+        id: &str,
+        title: &str,
+        items: &[TrayItemSpec],
+    ) -> Result<Tray, UiError> {
+        tray::create_tray(id, title, items)
     }
 
     /// Shows a native modal message dialog and returns the selected button index,
@@ -324,6 +343,40 @@ mod tests {
         let _supported = rune::MessageDialog::is_supported();
         let adapter = RuneUiAdapter::new();
         let _ = &adapter;
+    }
+
+    #[test]
+    fn tray_setup_rejects_invalid_specs() {
+        let adapter = RuneUiAdapter::new();
+        let item = super::tray::TrayItemSpec {
+            id: "open".to_owned(),
+            label: "Open".to_owned(),
+        };
+
+        assert!(
+            adapter
+                .enable_tray("", "Astra", std::slice::from_ref(&item))
+                .is_err()
+        );
+        assert!(adapter.enable_tray("dev.astra", "Astra", &[]).is_err());
+        let empty_label = super::tray::TrayItemSpec {
+            id: "open".to_owned(),
+            label: String::new(),
+        };
+        assert!(
+            adapter
+                .enable_tray("dev.astra", "Astra", std::slice::from_ref(&empty_label))
+                .is_err()
+        );
+        let duplicate = super::tray::TrayItemSpec {
+            id: "open".to_owned(),
+            label: "Again".to_owned(),
+        };
+        assert!(
+            adapter
+                .enable_tray("dev.astra", "Astra", &[item, duplicate])
+                .is_err()
+        );
     }
 
     #[test]
