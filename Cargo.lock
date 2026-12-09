@@ -229,6 +229,7 @@ version = "0.1.0"
 dependencies = [
  "app-plugin-api",
  "app-plugin-protocol",
+ "app-plugin-sdk",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

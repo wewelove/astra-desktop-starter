@@ -11,3 +11,8 @@ serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+app-plugin-sdk = { path = "../app-plugin-sdk" }
+
+[[bin]]
+name = "astra-ping-plugin"
+path = "src/bin/astra-ping-plugin.rs"
