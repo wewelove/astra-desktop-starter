@@ -6,12 +6,13 @@
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::Arc;
 
 use app_plugin_api::{Capability, ManifestError, PluginManifest};
 
 use crate::{
-    Command as IpcCommand, HostRequest, PROTOCOL_VERSION, PluginResponse, ProtocolError, decode,
-    encode, validate_request,
+    AuditEvent, AuditSink, Command as IpcCommand, HostRequest, PROTOCOL_VERSION, PluginResponse,
+    ProtocolError, TracingAuditSink, decode, encode, validate_request,
 };
 
 /// Errors in plugin host setup or IPC exchange.
@@ -46,12 +47,19 @@ pub fn validate_response(
 #[derive(Debug, Clone)]
 pub struct PluginHost {
     approved: Vec<Capability>,
+    sink: Arc<dyn AuditSink>,
 }
 
 impl PluginHost {
-    /// Creates a host that may grant only the listed capabilities.
+    /// Creates a host that may grant only the listed capabilities and audits
+    /// through the default [`TracingAuditSink`].
     pub fn new(approved: Vec<Capability>) -> Self {
-        Self { approved }
+        Self::with_sink(approved, Arc::new(TracingAuditSink))
+    }
+
+    /// Creates a host with a custom audit sink.
+    pub fn with_sink(approved: Vec<Capability>, sink: Arc<dyn AuditSink>) -> Self {
+        Self { approved, sink }
     }
 
     /// Returns the capabilities a manifest would be granted: default deny,
@@ -71,18 +79,35 @@ impl PluginHost {
     ) -> Result<PluginProcess, HostError> {
         manifest.validate()?;
         let granted = self.plan_grants(manifest);
+        self.sink.record(&AuditEvent::GrantPlan {
+            plugin_id: manifest.id.clone(),
+            granted: granted.clone(),
+        });
         let mut child = Command::new(executable)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .spawn()?;
+            .spawn()
+            .map_err(|error| {
+                self.sink.record(&AuditEvent::LaunchFailed {
+                    plugin_id: manifest.id.clone(),
+                    reason: error.to_string(),
+                });
+                HostError::Io(error)
+            })?;
         let stdin = child.stdin.take().ok_or(HostError::InvalidResponse)?;
         let stdout = child.stdout.take().ok_or(HostError::InvalidResponse)?;
+        self.sink.record(&AuditEvent::Launch {
+            plugin_id: manifest.id.clone(),
+            executable: executable.to_string_lossy().into_owned(),
+        });
         Ok(PluginProcess {
             child,
             stdin,
             stdout: BufReader::new(stdout),
             plugin_id: manifest.id.clone(),
             granted,
+            sink: Arc::clone(&self.sink),
+            shutdown_complete: false,
         })
     }
 }
@@ -95,6 +120,8 @@ pub struct PluginProcess {
     stdout: BufReader<ChildStdout>,
     plugin_id: String,
     granted: Vec<Capability>,
+    sink: Arc<dyn AuditSink>,
+    shutdown_complete: bool,
 }
 
 impl PluginProcess {
@@ -118,18 +145,44 @@ impl PluginProcess {
         let mut line = String::new();
         self.stdout.read_line(&mut line)?;
         let response: PluginResponse = decode(&line)?;
-        validate_response(&response, &self.plugin_id, nonce)?;
+        if let Err(error) = validate_response(&response, &self.plugin_id, nonce) {
+            record_invalid_response(&*self.sink, &self.plugin_id, nonce);
+            return Err(error);
+        }
         response
             .result
             .map_err(|message| HostError::Protocol(ProtocolError::InvalidJson(message)))
     }
 
-    /// Kills and reaps the plugin process.
+    /// Kills and reaps the plugin process. Idempotent: a second call does not
+    /// emit a second audit event.
     pub fn shutdown(&mut self) -> Result<(), HostError> {
+        if !mark_shutdown(&mut self.shutdown_complete) {
+            return Ok(());
+        }
         let _ = self.child.kill();
         self.child.wait()?;
+        self.sink.record(&AuditEvent::Shutdown {
+            plugin_id: self.plugin_id.clone(),
+        });
         Ok(())
     }
+}
+
+fn record_invalid_response(sink: &dyn AuditSink, plugin_id: &str, nonce: u64) {
+    sink.record(&AuditEvent::InvalidResponse {
+        plugin_id: plugin_id.to_owned(),
+        nonce,
+    });
+}
+
+/// Returns `true` only for the first call, so shutdown is recorded once.
+fn mark_shutdown(shutdown_complete: &mut bool) -> bool {
+    if *shutdown_complete {
+        return false;
+    }
+    *shutdown_complete = true;
+    true
 }
 
 impl Drop for PluginProcess {
@@ -141,6 +194,8 @@ impl Drop for PluginProcess {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::MemoryAuditSink;
+    use std::path::Path;
 
     fn manifest() -> PluginManifest {
         PluginManifest {
@@ -190,5 +245,40 @@ mod tests {
             Err(HostError::InvalidResponse)
         ));
         assert!(validate_response(&response, "org.example.demo", 7).is_ok());
+    }
+
+    #[test]
+    fn launch_failure_is_audited() {
+        let sink = Arc::new(MemoryAuditSink::default());
+        let dyn_sink: Arc<dyn AuditSink> = sink.clone();
+        let host = PluginHost::with_sink(vec![Capability::ReadWorkspace], dyn_sink);
+        assert!(
+            host.launch(&manifest(), Path::new("/nonexistent/astra-plugin"))
+                .is_err()
+        );
+        let events = sink.events();
+        assert!(events.iter().any(|event| matches!(
+            event,
+            AuditEvent::LaunchFailed { plugin_id, reason }
+                if plugin_id == "org.example.demo" && !reason.is_empty()
+        )));
+    }
+
+    #[test]
+    fn invalid_response_is_audited_with_nonce() {
+        let sink = MemoryAuditSink::default();
+        record_invalid_response(&sink, "org.example.demo", 99);
+        assert!(sink.events().iter().any(|event| matches!(
+            event,
+            AuditEvent::InvalidResponse { plugin_id, nonce }
+                if plugin_id == "org.example.demo" && *nonce == 99
+        )));
+    }
+
+    #[test]
+    fn shutdown_is_recorded_once() {
+        let mut complete = false;
+        assert!(mark_shutdown(&mut complete));
+        assert!(!mark_shutdown(&mut complete));
     }
 }

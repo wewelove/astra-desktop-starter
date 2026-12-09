@@ -31,7 +31,7 @@ pub enum AuditEvent {
 ///
 /// Implementations must be safe to share across threads because a
 /// [`PluginHost`](crate::PluginHost) may launch several plugins.
-pub trait AuditSink: Send + Sync {
+pub trait AuditSink: Send + Sync + std::fmt::Debug {
     /// Records one audit event.
     fn record(&self, event: &AuditEvent);
 }
