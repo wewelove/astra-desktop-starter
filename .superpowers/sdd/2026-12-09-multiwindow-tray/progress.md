@@ -11,3 +11,5 @@ Task 2: Ruling: lifecycle test passed before a new implementation — Task 1 alr
 Task 3: Ruling: `enable_tray` returns `Result<Tray, UiError>` rather than the plan's `TrayError`. — `TrayError` has no invalid-spec variant; mapping both validation and backend failures into `UiError` keeps one error type at the adapter boundary and matches the plan's Review Focus (`UiError::Failed` for invalid specs). — Cost if wrong: callers lose the typed `TrayError::Unsupported` distinction, but the message preserves the reason and no core crate consumes this method.
 
 Task 3: complete (commits db6778e..90bf236, tests: `cargo test -p app-ui-rune tray_setup` → 1 passed RED→GREEN; full suite + fmt + clippy green).
+
+Task 4: complete (commits 90bf236..88fa6ca, tests: `cargo test --workspace` + fmt + clippy green). Docs updated: PLATFORM_CAPABILITIES.md (2026-12-09 evidence), ROADMAP.md, ADR 0003.

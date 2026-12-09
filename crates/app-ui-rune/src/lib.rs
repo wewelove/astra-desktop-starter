@@ -116,11 +116,10 @@ impl RuneUiAdapter {
         let mut app = App::new(app_spec).init(move || initial);
 
         for secondary in &self.secondary_windows {
-            let key: &'static str = Box::leak(secondary.key.clone().into_boxed_str());
-            let secondary_title: &'static str = Box::leak(secondary.title.clone().into_boxed_str());
+            // SharedWindowSpec takes owned Strings, so no 'static leak is needed here.
             let _handle = app.shared_window(SharedWindowSpec::new(
-                key,
-                secondary_title,
+                secondary.key.clone(),
+                secondary.title.clone(),
                 (secondary.width as f32, secondary.height as f32),
                 windows::secondary_view,
             ));
