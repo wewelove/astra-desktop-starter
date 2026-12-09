@@ -1,4 +1,8 @@
-//! Versioned, untrusted-input-hardened IPC protocol for plugin processes.
+//! Versioned, untrusted-input-hardened IPC wire protocol for plugin processes.
+//!
+//! This crate is the single source of truth for the v1 JSON-line protocol. It
+//! is dependency-free (no I/O) so both `app-plugin-host` and `app-plugin-sdk`
+//! can share the exact same types.
 //!
 //! Every line received from a plugin is untrusted. Decode checks the byte
 //! length before parsing JSON, and validation rejects unknown protocol versions,

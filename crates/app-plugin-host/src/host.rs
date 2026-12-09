@@ -9,10 +9,9 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 use app_plugin_api::{Capability, ManifestError, PluginManifest};
 
-use crate::ProtocolError;
-use crate::protocol::{
-    Command as IpcCommand, HostRequest, PROTOCOL_VERSION, PluginResponse, decode, encode,
-    validate_request,
+use crate::{
+    Command as IpcCommand, HostRequest, PROTOCOL_VERSION, PluginResponse, ProtocolError, decode,
+    encode, validate_request,
 };
 
 /// Errors in plugin host setup or IPC exchange.

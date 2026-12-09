@@ -12,6 +12,7 @@ members = [
   "crates/app-script-runtime",
   "crates/app-module-registry",
   "crates/app-plugin-host",
+  "crates/app-plugin-protocol",
 ]
 
 [workspace.package]
