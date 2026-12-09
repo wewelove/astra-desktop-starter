@@ -9,7 +9,7 @@ Linux is **not** evidence of runtime support there.
 | Capability | Windows | macOS | Linux |
 |---|---|---|---|
 | Main window and GPU rendering | Implemented; core window build verified | Pending runtime verification | Pending runtime verification (X11 + Wayland) |
-| Native menu integration | Implemented via `rune::MenuItem`; activation not clicked interactively | Pending runtime verification | Pending runtime verification |
+| Native menu integration | Implemented via `rune::MenuItem` incl. built-in Help > Welcome/About; activation not clicked interactively | Pending runtime verification | Pending runtime verification |
 | Core shell (toolbar/sidebar/split workspace/status bar) | Implemented; headless tree + input tests pass | Pending runtime verification | Pending runtime verification |
 | Native modal message dialogs | `MessageDialog` wired; upstream maps Win32 TaskDialog/MessageBox; live click pending | Pending runtime verification | Pending runtime verification (requires zenity/kdialog) |
 | System tray | Wired via `Tray::new` with a pure-code icon; opt-in; invalid specs validated in tests; real icon click pending | Wiring compiles; runtime verification pending | Wiring compiles; runtime pending (desktop-environment variance) |
@@ -44,6 +44,10 @@ Track tested OS versions, display servers, GPU/driver, and test date in release 
   -D warnings` and `cargo test --workspace` all pass.
 - Headless render smoke (`cargo run -p astra-desktop -- --tree <file>`) completed
   on Windows with GPU `Intel UHD Graphics 630` (wgpu/Dx12) on 2026-12-09.
+- Built-in Help menu: Help > Welcome switching and About technical text are unit
+  tested; the rendered welcome node (`workspace-welcome`) is present in the
+  headless tree. Real native menu activation and the About modal still need a
+  manual click per OS.
 - CI now runs format, clippy, tests and the headless `--tree` smoke on Windows,
   macOS and Linux with the pinned Rust 1.99.1 toolchain. This proves those
   builds and the render path; it does not replace the manual checks listed in

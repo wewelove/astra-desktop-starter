@@ -14,7 +14,7 @@ This repository is a structured starter foundation, not a finished production ap
 | Core application model and event bus | Implemented baseline |
 | Configuration, locale and theme models | Implemented baseline |
 | UI adapter contract | Implemented baseline |
-| Rune UI adapter (main window + menu) | Implemented (pinned rev `880390d5`); headless tests pass |
+| Rune UI adapter (main window + menu, Help > Welcome/About) | Implemented (pinned rev `880390d5`); headless tests pass |
 | Plugin manifest and capability policy | Implemented; process isolation + audit logging |
 | Rune Language runtime integration | Planned behind feature boundary |
 | Native menus, tray, dialogs, multi-window | Platform adapter work required |

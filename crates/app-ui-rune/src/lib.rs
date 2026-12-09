@@ -10,11 +10,13 @@
 //! Secondary windows and the system tray remain unwired until verified against
 //! the pinned revision.
 
+mod menu;
 mod shell;
 mod tray;
 mod windows;
 
-pub use shell::ShellState;
+pub use menu::{HELP_ABOUT_ID, HELP_MENU_TITLE, HELP_WELCOME_ID, help_entries};
+pub use shell::{ShellState, WELCOME_TEXT, about_text};
 pub use tray::TrayItemSpec;
 pub use windows::SecondaryWindowSpec;
 
@@ -138,6 +140,12 @@ impl RuneUiAdapter {
                 .id(item.id.clone())
                 .menu("Application"),
             );
+        }
+
+        // The Help menu (Welcome / About) is part of the application shell and
+        // is always present, independent of the dynamic MenuModel items.
+        for item in menu::help_menu_items() {
+            app = app.menu_item(item);
         }
 
         Ok(app)
@@ -332,6 +340,65 @@ mod tests {
         runtime.pointer_up(x, y);
         runtime.frame(1.0 / 60.0);
         assert_eq!(runtime.state.active_section, "Settings");
+    }
+
+    #[test]
+    fn help_menu_has_welcome_and_about_entries() {
+        let entries = help_entries();
+        assert_eq!(
+            entries,
+            &[(HELP_WELCOME_ID, "Welcome"), (HELP_ABOUT_ID, "About")]
+        );
+        assert_eq!(HELP_MENU_TITLE, "Help");
+        // The menu builds against the pinned revision without panicking.
+        let _ = super::menu::help_menu_items();
+    }
+
+    #[test]
+    fn about_text_reports_technical_information() {
+        let text = about_text();
+        assert!(text.contains("Astra Desktop"));
+        assert!(text.contains(env!("CARGO_PKG_VERSION")));
+        assert!(text.contains("Rust: 1.99.1"));
+        assert!(text.contains("Rune UI revision: 880390d5"));
+        assert!(text.contains("License: MIT"));
+    }
+
+    #[test]
+    fn welcome_action_switches_section_and_sets_message() {
+        let mut state = ShellState {
+            active_section: "Settings".to_owned(),
+            welcome_message: String::new(),
+            ..ShellState::default()
+        };
+        state.show_welcome();
+        assert_eq!(state.active_section, "Welcome");
+        assert_eq!(state.welcome_message, WELCOME_TEXT);
+    }
+
+    #[test]
+    fn workspace_shows_welcome_message_only_on_welcome_section() {
+        let mut adapter = RuneUiAdapter::new();
+        adapter.create_window(main_window()).expect("create window");
+        let mut runtime = adapter
+            .headless_runtime(Env::new(true, 1.0))
+            .expect("headless runtime");
+        runtime.frame(0.0);
+        assert!(
+            runtime.find("workspace-welcome").is_some(),
+            "welcome message must render on the Welcome section"
+        );
+
+        // Switch sections through the UI so the view tree is rebuilt.
+        let (x, y) = runtime.find("nav-settings").expect("settings nav item");
+        runtime.pointer_down(x, y);
+        runtime.pointer_up(x, y);
+        runtime.frame(1.0 / 60.0);
+        assert_eq!(runtime.state.active_section, "Settings");
+        assert!(
+            runtime.find("workspace-welcome").is_none(),
+            "welcome message must not render on other sections"
+        );
     }
 
     #[test]

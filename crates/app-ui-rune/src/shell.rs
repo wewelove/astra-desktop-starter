@@ -6,12 +6,21 @@
 use rune::tok::{self, type_};
 use rune::{Cx, El, col, el, row, text};
 
+/// Welcome message shown in the workspace when the Welcome section is active.
+///
+/// Kept here so the Help > Welcome menu action and the workspace view agree on
+/// the text. It is not translatable yet; locale handling is separate work.
+pub const WELCOME_TEXT: &str =
+    "Welcome to Astra Desktop. Use the Help menu to revisit this page or open About.";
+
 /// State owned by the shell view.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShellState {
     pub title: String,
     pub active_section: String,
     pub status: String,
+    /// Message rendered by the workspace when `active_section` is `"Welcome"`.
+    pub welcome_message: String,
 }
 
 impl Default for ShellState {
@@ -20,11 +29,42 @@ impl Default for ShellState {
             title: String::new(),
             active_section: "Welcome".to_owned(),
             status: "Ready".to_owned(),
+            welcome_message: WELCOME_TEXT.to_owned(),
         }
     }
 }
 
+impl ShellState {
+    /// Switches the workspace to the Welcome section and restores its message.
+    ///
+    /// This is the logic behind the Help > Welcome menu item, separated from
+    /// the menu wiring so it is testable without a display server.
+    pub fn show_welcome(&mut self) {
+        self.active_section = "Welcome".to_owned();
+        self.welcome_message = WELCOME_TEXT.to_owned();
+    }
+}
+
 const SECTIONS: &[&str] = &["Welcome", "Workspace", "Settings"];
+
+/// Technical information shown by the About dialog, similar to VS Code's About.
+///
+/// Reports the crate version, pinned Rust toolchain and pinned Rune UI revision
+/// so support can identify the exact build.
+pub fn about_text() -> String {
+    format!(
+        "Astra Desktop {version}\n\
+         \n\
+         Version: {version}\n\
+         Rust: {rust}\n\
+         Rune UI revision: {rune}\n\
+         Platforms: Windows, macOS, Linux\n\
+         License: MIT",
+        version = env!("CARGO_PKG_VERSION"),
+        rust = "1.99.1",
+        rune = "880390d5",
+    )
+}
 
 /// Builds the shell element tree.
 ///
@@ -73,18 +113,25 @@ pub fn view(state: &ShellState, _: &mut Cx<ShellState>) -> El {
         .fill(t.bg)
         .child(text("Navigator").color(t.text));
 
-    let content = col()
+    let heading = text(state.active_section.as_str())
+        .font(type_::TITLE)
+        .color(t.text);
+    let mut content = col()
         .key("workspace-content")
         .role("main")
         .label("Workspace content")
         .grow(1.0)
         .min_h(0.0)
+        .gap(8.0)
         .fill(t.bg)
-        .child(
-            text(state.active_section.as_str())
-                .font(type_::TITLE)
+        .child(heading);
+    if state.active_section == "Welcome" {
+        content = content.child(
+            text(state.welcome_message.as_str())
+                .key("workspace-welcome")
                 .color(t.text),
         );
+    }
 
     let workspace = row()
         .key("workspace")
