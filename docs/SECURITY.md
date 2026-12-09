@@ -6,7 +6,10 @@
 - Restrict filesystem access to user-approved workspace roots.
 - Do not expose raw process, filesystem or network handles to scripts.
 - Prefer out-of-process execution for third-party extensions requiring stronger isolation.
-- Add audit logs for permission grants, plugin startup, failures and revocation.
+- Audit logging is implemented in `app-plugin-host`: an `AuditSink` trait with a
+  default `tracing` sink records grant plans, launches, launch failures,
+  invalid responses and shutdowns (grant revocation). Downstream apps can
+  install their own sink via `PluginHost::with_sink`.
 - Define resource quotas and cancellation before enabling untrusted scripts.
 - The `script-runtime` feature is off by default. Instruction budgets in
   `app-script-runtime` are best-effort host limits, not a sandbox: never enable
@@ -21,6 +24,7 @@
   version, plugin id, nonce and a 64 KiB size cap are validated before use.
   Capabilities are default deny (`PluginHost::plan_grants`), and the executable
   path is always supplied by the caller — plugin manifests never choose which
-  binary runs. Plugin code is never loaded into the main process. Real plugin
-  binaries are not shipped; a separate SDK must implement the v1 protocol
-  before these processes can be exercised end-to-end.
+  binary runs. Plugin code is never loaded into the main process. A real plugin
+  SDK (`app-plugin-sdk`) and a runnable `astra-ping-plugin` example are shipped;
+  an integration test spawns the example and verifies a stdio ping round-trip
+  end-to-end. Resource quotas and cancellation tokens remain unimplemented.

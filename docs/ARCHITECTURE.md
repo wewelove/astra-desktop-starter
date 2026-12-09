@@ -31,9 +31,11 @@ The adapter translates UI-neutral models and commands to Rune UI. Do not leak Ru
 Implementation map:
 - `app-script-runtime` (feature-gated) embeds Rune Language with an instruction budget.
 - `app-module-registry` holds capability-gated built-in function descriptors.
-- `app-plugin-host` owns the out-of-process lifecycle and a versioned v1 JSON-line protocol. The pure protocol core validates every untrusted line (version, plugin id, nonce, 64 KiB cap) before use; grants are default deny and the executable path is caller-supplied.
+- `app-plugin-protocol` holds the v1 JSON-line wire types and validation as a dependency-free core shared by host and SDK.
+- `app-plugin-host` owns the out-of-process lifecycle and audit events. The pure protocol core validates every untrusted line (version, plugin id, nonce, 64 KiB cap) before use; grants are default deny and the executable path is caller-supplied. `AuditSink` records grant plans, launches, failures, invalid responses and shutdowns.
+- `app-plugin-sdk` implements the plugin-side v1 client loop; `astra-ping-plugin` is a runnable example binary, spawned by an integration test that proves a real stdio round-trip.
 
-Never treat a script sandbox as equivalent to process isolation. Native dynamic libraries are trusted code and should not be loaded from arbitrary plugin directories. Real plugin binaries are not shipped; a separate SDK must implement the v1 protocol to exercise the IPC end-to-end.
+Never treat a script sandbox as equivalent to process isolation. Native dynamic libraries are trusted code and should not be loaded from arbitrary plugin directories. Resource quotas and cancellation tokens are not yet implemented.
 
 ## Desktop shell composition
 
