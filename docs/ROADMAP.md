@@ -16,7 +16,7 @@
 - [ ] Platform smoke tests on macOS/Linux for implemented surfaces
 
 ## Phase 3 — Extensibility
-- [ ] Rune Language runtime crate
+- [x] Rune Language runtime crate (feature-gated; narrow `add` host API; instruction budget; tests)
 - [ ] Built-in module registry
 - [ ] Out-of-process plugin host and versioned IPC
 

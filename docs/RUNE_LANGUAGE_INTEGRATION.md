@@ -1,7 +1,44 @@
-# Rune Language Integration Plan
+# Rune Language Integration
 
-Rune Language (`rune-rs/rune`) is an embeddable dynamic language. It is separate from Rune UI.
+Rune Language (`rune-rs/rune`) is an embeddable dynamic language. It is a **different project** from Rune UI (`anomalyco/rune`) and must not be conflated with it.
 
-Introduce it in a dedicated `app-script-runtime` crate behind an optional feature. Expose a narrow host API rather than raw application internals. Register only approved functions/modules, enforce execution limits where supported, and treat script errors as plugin failures rather than process failures.
+## Status
 
-Before adding a dependency, verify the current Rune Language release, MSRV, feature flags and embedding API. Keep script runtime disabled by default until the permission model and tests are complete.
+Implemented in `crates/app-script-runtime` behind the optional `script-runtime`
+cargo feature. The feature is **off by default**: without it,
+`ScriptRuntime::new` returns `ScriptError::Disabled` and no Rune Language code
+is linked.
+
+### Verified dependency facts (checked before adding the dependency)
+
+- Rune Language version: 0.14.2 (published 2026-05-22).
+- MSRV: 1.88; this project pins 1.99.1, which satisfies it.
+- License: MIT OR Apache-2.0.
+- Embedding API used at this version: `Context::with_default_modules()`,
+  `Module::function(...).build()`, `Context::install(module)`,
+  `Sources`/`Source::memory`, `rune::prepare(&mut sources).with_context(...).build()`,
+  `Vm::new(Arc<runtime>, Arc<unit>)`, `vm.call`, `rune::from_value`, and
+  `rune::runtime::budget::with(budget, || ...).call()`.
+  Note: 0.14.2 has no `build_vm()` builder method.
+
+## Host API
+
+`ScriptRuntime::new(budget)` creates a runtime with one approved native
+function, `add(i64, i64) -> i64`, and a bounded instruction budget. Raw
+filesystem, network, process and application internals are not exposed.
+`run(source, a, b)` compiles the supplied in-memory source, executes `main`,
+and converts failures into typed `ScriptError` variants (`Compile`, `Runtime`,
+`Limit`). Script failures are plugin failures, not process failures.
+
+Tests cover: approved script result; compile error; unknown host function;
+infinite loop hitting the budget; zero budget rejected; disabled behavior when
+the feature is off.
+
+## Security caveat
+
+Instruction budgets are **best-effort host limits**, not a sandbox. Rune
+upstream states that limits only hold where exposed native functions cooperate,
+and that untrusted-script execution is a goal rather than a guarantee.
+Treat all script source as untrusted; do not enable this feature for arbitrary
+third-party scripts until the permission model, process isolation and audits
+required by `docs/SECURITY.md` are complete.
