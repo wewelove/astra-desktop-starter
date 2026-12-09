@@ -9,3 +9,7 @@ Ruling: Tests never spawn a real plugin binary; launch errors are verified with 
 Task 1: complete (commits 08ca403..cfaa037, tests: `cargo test -p app-plugin-host` → 5 passed RED→GREEN; full suite + fmt + clippy green).
 
 Task 2: complete (commits cfaa037..2f16bf0, tests: `cargo test -p app-plugin-host` → 9 passed RED→GREEN; full suite + fmt + clippy green). `PluginProcess` kills/reaps on Drop; no test spawns an arbitrary executable.
+
+Task 3: complete (commits 2f16bf0..94af736, tests: full suite + fmt + clippy green). Docs: ROADMAP.md, SECURITY.md, ARCHITECTURE.md.
+
+Final review: self-review (no fresh reviewer dispatched). No findings — tests cover all five Review Focus inputs (wrong version, oversized line, empty id, unapproved capability, wrong nonce/plugin id) plus default-deny grants and typed IO error; full checks pass.
