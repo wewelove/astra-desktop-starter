@@ -1,0 +1,9 @@
+[package]
+name = "app-module-registry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+app-plugin-api = { path = "../app-plugin-api" }
+thiserror.workspace = true

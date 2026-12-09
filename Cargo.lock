@@ -207,6 +207,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-module-registry"
+version = "0.1.0"
+dependencies = [
+ "app-plugin-api",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "app-plugin-api"
 version = "0.1.0"
 dependencies = [
