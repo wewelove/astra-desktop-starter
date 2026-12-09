@@ -6,8 +6,10 @@ license.workspace = true
 
 [features]
 default = []
-script-runtime = ["dep:rune-lang"]
+script-runtime = ["dep:rune-lang", "dep:app-plugin-api", "dep:app-module-registry"]
 
 [dependencies]
 thiserror.workspace = true
+app-plugin-api = { path = "../app-plugin-api", optional = true }
+app-module-registry = { path = "../app-module-registry", optional = true }
 rune-lang = { package = "rune", version = "0.14.2", optional = true }

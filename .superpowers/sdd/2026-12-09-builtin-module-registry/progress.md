@@ -5,3 +5,7 @@ Pre-flight: Task 2 consumes Task 1's `BuiltinRegistry`, `BuiltinFunction`, and `
 Ruling: Work on main branch — user asked to continue Phase 3.2 and has repeatedly committed/pushed directly to main. Cost if wrong: no isolation, but each task is committed and verifiable.
 
 Ruling: Registry bodies are deterministic stubs returning integers, not real IO — the security model forbids raw handles and the task is about capability-gated visibility, not implementing IO. Cost if wrong: no real side effects, which is intentional for default-deny baseline.
+
+Task 1: Ruling: `BuiltinFunction` is `Clone` not `Copy` because `Capability` is not `Copy`; `is_available_to` borrows the capability and iterators clone after filter/find (clippy `iter_overeager_cloned`). — Cost if wrong: none.
+
+Task 1: complete (commits 2e660fb..18a6723, tests: `cargo test -p app-module-registry` → 4 passed RED→GREEN; full suite + fmt + clippy green).

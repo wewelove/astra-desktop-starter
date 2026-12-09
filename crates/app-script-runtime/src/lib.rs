@@ -37,6 +37,16 @@ impl ScriptRuntime {
     /// is enabled. A zero budget is rejected as a limit error.
     #[cfg(feature = "script-runtime")]
     pub fn new(budget: u64) -> Result<Self, ScriptError> {
+        Self::with_registry(budget, &[])
+    }
+
+    /// Creates a runtime installing only the built-in functions available to
+    /// the given granted capabilities (default deny).
+    #[cfg(feature = "script-runtime")]
+    pub fn with_registry(
+        budget: u64,
+        granted: &[app_plugin_api::Capability],
+    ) -> Result<Self, ScriptError> {
         if budget == 0 {
             return Err(ScriptError::Limit(
                 "budget must be greater than zero".to_owned(),
@@ -46,11 +56,28 @@ impl ScriptRuntime {
             return Err(ScriptError::Limit("budget is too large".to_owned()));
         }
 
+        let registry = app_module_registry::BuiltinRegistry::new();
         let mut module = rune_lang::Module::new();
-        module
-            .function("add", |a: i64, b: i64| a + b)
-            .build()
-            .map_err(|error| ScriptError::Compile(format!("host module: {error}")))?;
+        for function in registry.granted(granted) {
+            // Safe deterministic stubs: no filesystem, network or process access.
+            // All built-ins share the same (i64, i64) -> i64 shape.
+            let body: fn(i64, i64) -> i64 = match function.name {
+                "add" => |a, b| a + b,
+                "notify" => |a, _b| a,
+                "read_workspace" => |_a, b| b,
+                "network_fetch" => |a, b| a.wrapping_add(b),
+                other => {
+                    return Err(ScriptError::Compile(
+                        app_module_registry::RegistryError::UnknownName(other.to_owned())
+                            .to_string(),
+                    ));
+                }
+            };
+            module
+                .function(function.name, body)
+                .build()
+                .map_err(|error| ScriptError::Compile(format!("host module: {error}")))?;
+        }
 
         let mut context = rune_lang::Context::with_default_modules()
             .map_err(|error| ScriptError::Compile(format!("context: {error}")))?;
@@ -161,6 +188,40 @@ mod tests {
         let runtime = ScriptRuntime::new(10_000).expect("runtime enabled");
         assert!(matches!(
             runtime.run("pub fn main(a, b) { raw_open(a) }", 1, 2),
+            Err(ScriptError::Compile(_))
+        ));
+    }
+
+    #[cfg(feature = "script-runtime")]
+    #[test]
+    fn empty_grants_expose_only_add() {
+        let runtime = ScriptRuntime::with_registry(10_000, &[]).expect("runtime");
+        assert_eq!(
+            runtime
+                .run("pub fn main(a, b) { add(a, b) }", 2, 3)
+                .unwrap(),
+            5
+        );
+        assert!(matches!(
+            runtime.run("pub fn main(a, b) { notify(a, b) }", 2, 3),
+            Err(ScriptError::Compile(_))
+        ));
+    }
+
+    #[cfg(feature = "script-runtime")]
+    #[test]
+    fn granted_capability_exposes_its_function_only() {
+        use app_plugin_api::Capability;
+        let runtime =
+            ScriptRuntime::with_registry(10_000, &[Capability::Notifications]).expect("runtime");
+        assert_eq!(
+            runtime
+                .run("pub fn main(a, b) { notify(a, b) }", 7, 0)
+                .unwrap(),
+            7
+        );
+        assert!(matches!(
+            runtime.run("pub fn main(a, b) { network_fetch(a, b) }", 1, 0),
             Err(ScriptError::Compile(_))
         ));
     }
