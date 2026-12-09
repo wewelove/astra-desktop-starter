@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use app_i18n::Messages;
+use app_theme::ThemeMode;
 use rune::tok::{self, type_};
 use rune::{Cx, El, col, el, row, text};
 
@@ -18,6 +19,9 @@ pub const DEFAULT_LOCALE: &str = "en-US";
 /// menu labels when the language changes, without holding a framework handle in
 /// plain state.
 pub type MenuRebuilder = Arc<dyn Fn(&str) + Send + Sync>;
+
+/// Callback that applies a theme mode to the native window chrome at runtime.
+pub type ThemeApplier = Arc<dyn Fn(ThemeMode) + Send + Sync>;
 
 /// State owned by the shell view.
 ///
@@ -36,6 +40,10 @@ pub struct ShellState {
     pub welcome_message: String,
     /// Rebuilds native menus for a new locale; `None` in plain/headless state.
     pub menu: Option<MenuRebuilder>,
+    /// Current theme mode (`system`, `light`, `dark`).
+    pub theme: ThemeMode,
+    /// Applies a theme to the native window chrome; `None` in plain/headless state.
+    pub theme_applier: Option<ThemeApplier>,
 }
 
 impl std::fmt::Debug for ShellState {
@@ -48,6 +56,8 @@ impl std::fmt::Debug for ShellState {
             .field("locale_locked", &self.locale_locked)
             .field("welcome_message", &self.welcome_message)
             .field("menu", &self.menu.is_some())
+            .field("theme", &self.theme)
+            .field("theme_applier", &self.theme_applier.is_some())
             .finish()
     }
 }
@@ -62,6 +72,8 @@ impl Clone for ShellState {
             locale_locked: self.locale_locked,
             welcome_message: self.welcome_message.clone(),
             menu: self.menu.clone(),
+            theme: self.theme,
+            theme_applier: self.theme_applier.clone(),
         }
     }
 }
@@ -74,6 +86,7 @@ impl PartialEq for ShellState {
             && self.locale == other.locale
             && self.locale_locked == other.locale_locked
             && self.welcome_message == other.welcome_message
+            && self.theme == other.theme
     }
 }
 
@@ -92,6 +105,8 @@ impl Default for ShellState {
             locale_locked: false,
             welcome_message,
             menu: None,
+            theme: ThemeMode::System,
+            theme_applier: None,
         }
     }
 }
@@ -152,6 +167,14 @@ impl ShellState {
         }
         true
     }
+
+    /// Sets the theme mode and applies it to the native chrome.
+    pub fn apply_theme(&mut self, theme: ThemeMode) {
+        self.theme = theme;
+        if let Some(apply) = &self.theme_applier {
+            apply(theme);
+        }
+    }
 }
 
 const SECTIONS: &[&str] = &["Welcome", "Workspace", "Settings"];
@@ -177,7 +200,9 @@ pub fn about_text(locale: &str) -> String {
 /// tests can find it: `"toolbar"`, `"sidebar"`, `"workspace"` (with
 /// `"workspace-navigator"` and `"workspace-content"` panes), and `"status-bar"`.
 pub fn view(state: &ShellState, cx: &mut Cx<ShellState>) -> El {
-    let t = tok::theme(true);
+    // Resolve the theme: explicit light/dark win, otherwise follow the OS.
+    let dark = state.theme.is_dark(cx.system_dark());
+    let t = tok::theme(dark);
     // Follow the OS language when the user has not locked one. Rune re-runs the
     // view when the OS language list changes, so this re-detects automatically.
     let locale = if state.locale_locked {

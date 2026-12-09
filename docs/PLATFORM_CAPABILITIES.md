@@ -77,6 +77,15 @@ Track tested OS versions, display servers, GPU/driver, and test date in release 
   native menu *labels* are refreshed by the explicit Language action or the
   refresh item; there is no public per-frame hook on the main window in the
   pinned revision to rebuild menus from inside the view.
+- Theme switching: the built-in Help > Theme menu offers `System`, `Light` and
+  `Dark`. `shell::view` resolves the palette with `tok::theme(dark)`, where
+  `dark = ThemeMode::is_dark(cx.system_dark())`, so `System` follows the OS and
+  explicit modes force light/dark. Picking a mode calls
+  `ShellState::apply_theme`, which drives the native chrome through
+  `AppHandle::set_color_scheme` (`ColorScheme::{System,Light,Dark}`). The initial
+  mode comes from `AppConfig.theme` (`system`/`light`/`dark`) and is applied with
+  `App::color_scheme`. Headless tests cover theme config, live switching, and
+  palette resolution; live OS appearance changes re-run the view for `System`.
 - CI now runs format, clippy, tests and the headless `--tree` smoke on Windows,
   macOS and Linux with the pinned Rust 1.99.1 toolchain. This proves those
   builds and the render path; it does not replace the manual checks listed in

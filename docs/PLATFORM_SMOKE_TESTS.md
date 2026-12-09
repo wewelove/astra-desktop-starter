@@ -22,6 +22,7 @@ Rune revision (`880390d5…`), date, result (pass/fail), and notes.
 | W3b | Open Help > About | Native About dialog shows version, Rust and Rune revision | Text unit tested; native click pending |
 | W3c | Help > Language > 中文 then English | Menu labels and workspace text switch live | Headless action tested; native menu label refresh pending |
 | W3d | Change Windows display language, then Help > Refresh language from system | Text follows the new OS language | Language switching tested headless; live OS change pending |
+| W3e | Help > Theme > Light / Dark / System | Palette and native title bar switch; System follows OS appearance | State switching tested headless; live native chrome pending |
 | W4 | Trigger a modal message dialog | Native TaskDialog/MessageBox appears and returns a button index | Manual run pending |
 | W5 | Launch with tray enabled | Tray icon appears; click and menu items deliver events | Manual run pending |
 | W6 | Open/close secondary window | Secondary window opens; closing it leaves main window alive | Headless test passed; real window pending |

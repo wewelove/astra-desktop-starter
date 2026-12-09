@@ -15,11 +15,15 @@ mod shell;
 mod tray;
 mod windows;
 
+pub use app_theme::ThemeMode;
 pub use menu::{
     HELP_ABOUT_ID, HELP_LANG_EN_ID, HELP_LANG_REFRESH_ID, HELP_LANG_ZH_ID, HELP_MENU_TITLE,
-    HELP_WELCOME_ID, help_entry_ids, rebuild_menu,
+    HELP_THEME_DARK_ID, HELP_THEME_LIGHT_ID, HELP_THEME_SYSTEM_ID, HELP_WELCOME_ID, help_entry_ids,
+    rebuild_menu,
 };
-pub use shell::{DEFAULT_LOCALE, MenuRebuilder, ShellState, about_text, messages_for};
+pub use shell::{
+    DEFAULT_LOCALE, MenuRebuilder, ShellState, ThemeApplier, about_text, messages_for,
+};
 pub use tray::TrayItemSpec;
 pub use windows::SecondaryWindowSpec;
 
@@ -40,6 +44,7 @@ pub struct RuneUiAdapter {
     secondary_windows: Vec<SecondaryWindowSpec>,
     locale: String,
     locale_explicit: bool,
+    theme: app_theme::ThemeMode,
 }
 
 impl Default for RuneUiAdapter {
@@ -57,7 +62,18 @@ impl RuneUiAdapter {
             secondary_windows: Vec::new(),
             locale: shell::DEFAULT_LOCALE.to_owned(),
             locale_explicit: false,
+            theme: app_theme::ThemeMode::System,
         }
+    }
+
+    /// Sets the initial theme mode (`system`, `light`, `dark`).
+    pub fn set_theme(&mut self, theme: app_theme::ThemeMode) {
+        self.theme = theme;
+    }
+
+    /// Returns the configured theme mode.
+    pub fn theme(&self) -> app_theme::ThemeMode {
+        self.theme
     }
 
     /// Sets the locale used for the shell's localised strings (menus, welcome,
@@ -162,22 +178,35 @@ impl RuneUiAdapter {
         // slot filled in once the App exists.
         let rebuilder_slot: std::sync::Arc<std::sync::OnceLock<shell::MenuRebuilder>> =
             std::sync::Arc::new(std::sync::OnceLock::new());
-        let init_slot = std::sync::Arc::clone(&rebuilder_slot);
+        let applier_slot: std::sync::Arc<std::sync::OnceLock<shell::ThemeApplier>> =
+            std::sync::Arc::new(std::sync::OnceLock::new());
+        let init_rebuilder = std::sync::Arc::clone(&rebuilder_slot);
+        let init_applier = std::sync::Arc::clone(&applier_slot);
         let init_title = spec.title.clone();
         let init_locale = locale.clone();
-        let mut app = App::new(app_spec).init(move || {
-            let mut state = ShellState {
-                title: init_title.clone(),
-                ..ShellState::default()
-            };
-            state.set_locale(&init_locale);
-            state.menu = init_slot.get().cloned();
-            state
-        });
+        let init_theme = self.theme;
+        let mut app = App::new(app_spec)
+            .init(move || {
+                let mut state = ShellState {
+                    title: init_title.clone(),
+                    ..ShellState::default()
+                };
+                state.set_locale(&init_locale);
+                state.menu = init_rebuilder.get().cloned();
+                state.theme = init_theme;
+                state.theme_applier = init_applier.get().cloned();
+                state
+            })
+            .color_scheme(to_color_scheme(self.theme));
 
         let handle = app.handle();
         // Store the rebuilder; the init closure reads it on the first frame.
         let _ = rebuilder_slot.set(menu::make_rebuilder(handle.clone(), self.menu.clone()));
+        // Runtime theme changes drive the native window chrome.
+        let theme_handle = handle.clone();
+        let _ = applier_slot.set(std::sync::Arc::new(move |theme: app_theme::ThemeMode| {
+            theme_handle.set_color_scheme(to_color_scheme(theme));
+        }));
 
         for secondary in &self.secondary_windows {
             // SharedWindowSpec takes owned Strings, so no 'static leak is needed here.
@@ -237,6 +266,16 @@ impl RuneUiAdapter {
     /// contract intentionally has no dialog method yet.
     pub fn show_message(&self, title: &str, message: &str) -> Option<usize> {
         MessageDialog::info(message).title(title).show()
+    }
+}
+
+/// Maps our neutral [`ThemeMode`](app_theme::ThemeMode) to Rune's native window
+/// [`ColorScheme`](rune::ColorScheme).
+fn to_color_scheme(theme: app_theme::ThemeMode) -> rune::ColorScheme {
+    match theme {
+        app_theme::ThemeMode::System => rune::ColorScheme::System,
+        app_theme::ThemeMode::Light => rune::ColorScheme::Light,
+        app_theme::ThemeMode::Dark => rune::ColorScheme::Dark,
     }
 }
 
@@ -497,6 +536,51 @@ mod tests {
         runtime.frame(1.0 / 60.0);
         assert!(runtime.state.locale_locked);
         assert_eq!(runtime.state.locale, "zh-CN");
+    }
+
+    #[test]
+    fn adapter_configures_theme() {
+        let mut adapter = RuneUiAdapter::new();
+        assert_eq!(adapter.theme(), ThemeMode::System);
+        adapter.set_theme(ThemeMode::Dark);
+        assert_eq!(adapter.theme(), ThemeMode::Dark);
+        adapter.create_window(main_window()).expect("create window");
+        let runtime = adapter
+            .headless_runtime(Env::new(true, 1.0))
+            .expect("headless runtime");
+        assert_eq!(runtime.state.theme, ThemeMode::Dark);
+    }
+
+    #[test]
+    fn switching_theme_updates_state_while_running() {
+        let mut adapter = RuneUiAdapter::new();
+        adapter.create_window(main_window()).expect("create window");
+        let mut runtime = adapter
+            .headless_runtime(Env::new(true, 1.0))
+            .expect("headless runtime");
+        runtime.frame(0.0);
+        assert_eq!(runtime.state.theme, ThemeMode::System);
+
+        // Drive the theme action against the running headless app.
+        runtime.update(|state, _tx| state.apply_theme(ThemeMode::Light));
+        runtime.frame(1.0 / 60.0);
+        assert_eq!(runtime.state.theme, ThemeMode::Light);
+
+        runtime.update(|state, _tx| state.apply_theme(ThemeMode::Dark));
+        runtime.frame(2.0 / 60.0);
+        assert_eq!(runtime.state.theme, ThemeMode::Dark);
+        assert!(runtime.find("shell").is_some());
+    }
+
+    #[test]
+    fn theme_menu_entries_build_for_all_modes() {
+        let empty = MenuModel { items: Vec::new() };
+        let items = super::menu::build_menu_items(&empty, "en-US");
+        // The menu builds with the Theme submenu against the pinned revision.
+        assert!(!items.is_empty());
+        assert_eq!(HELP_THEME_SYSTEM_ID, "help-theme-system");
+        assert_eq!(HELP_THEME_LIGHT_ID, "help-theme-light");
+        assert_eq!(HELP_THEME_DARK_ID, "help-theme-dark");
     }
 
     #[test]

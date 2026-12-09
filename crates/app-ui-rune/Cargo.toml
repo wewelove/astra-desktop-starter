@@ -7,4 +7,5 @@ license.workspace = true
 [dependencies]
 app-ui-api = { path = "../app-ui-api" }
 app-i18n = { path = "../app-i18n" }
+app-theme = { path = "../app-theme" }
 rune.workspace = true

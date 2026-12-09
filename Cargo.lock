@@ -284,6 +284,7 @@ name = "app-ui-rune"
 version = "0.1.0"
 dependencies = [
  "app-i18n",
+ "app-theme",
  "app-ui-api",
  "rune 0.0.1",
 ]

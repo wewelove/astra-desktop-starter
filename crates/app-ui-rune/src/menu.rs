@@ -29,6 +29,15 @@ pub const HELP_LANG_ZH_ID: &str = "help-lang-zh";
 /// Stable id of the Help > "Refresh language from system" item.
 pub const HELP_LANG_REFRESH_ID: &str = "help-lang-refresh";
 
+/// Stable id of the Help > Theme > System item.
+pub const HELP_THEME_SYSTEM_ID: &str = "help-theme-system";
+
+/// Stable id of the Help > Theme > Light item.
+pub const HELP_THEME_LIGHT_ID: &str = "help-theme-light";
+
+/// Stable id of the Help > Theme > Dark item.
+pub const HELP_THEME_DARK_ID: &str = "help-theme-dark";
+
 /// Default top-level Help menu title (English). Localised at build time.
 pub const HELP_MENU_TITLE: &str = "Help";
 
@@ -111,11 +120,32 @@ pub fn build_menu_items(menu: &app_ui_api::MenuModel, locale: &str) -> Vec<MenuI
     .id(HELP_LANG_REFRESH_ID)
     .menu(menu_title);
 
+    let theme = MenuItem::submenu(
+        "Theme",
+        [
+            MenuItem::with_action("System", |state: &mut ShellState, _tx| {
+                state.apply_theme(app_theme::ThemeMode::System);
+            })
+            .id(HELP_THEME_SYSTEM_ID),
+            MenuItem::with_action("Light", |state: &mut ShellState, _tx| {
+                state.apply_theme(app_theme::ThemeMode::Light);
+            })
+            .id(HELP_THEME_LIGHT_ID),
+            MenuItem::with_action("Dark", |state: &mut ShellState, _tx| {
+                state.apply_theme(app_theme::ThemeMode::Dark);
+            })
+            .id(HELP_THEME_DARK_ID),
+        ],
+    )
+    .id("help-theme")
+    .menu(menu_title);
+
     items.push(welcome);
     items.push(about);
     items.push(en);
     items.push(zh);
     items.push(refresh);
+    items.push(theme);
     items
 }
 

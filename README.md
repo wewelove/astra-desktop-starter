@@ -16,6 +16,7 @@ This repository is a structured starter foundation, not a finished production ap
 | UI adapter contract | Implemented baseline |
 | Rune UI adapter (main window + menu, Help > Welcome/About) | Implemented (pinned rev `880390d5`); headless tests pass |
 | Localised UI strings (en-US, zh-CN, English fallback) + system language detection/switch | Implemented in `app-i18n` / adapter (Help > Language, runtime menu rebuild) |
+| Theme switching (system, light, dark) | Implemented in `app-theme` / adapter (Help > Theme, runtime color scheme) |
 | Plugin manifest and capability policy | Implemented; process isolation + audit logging |
 | Rune Language runtime integration | Planned behind feature boundary |
 | Native menus, tray, dialogs, multi-window | Platform adapter work required |

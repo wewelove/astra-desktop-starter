@@ -30,6 +30,8 @@ fn main() -> anyhow::Result<()> {
     if config.locale != AppConfig::default().locale {
         ui.set_locale(&config.locale);
     }
+    // Theme follows the config (`system`, `light`, `dark`); `system` tracks the OS.
+    ui.set_theme(ThemeMode::from(config.theme.as_str()));
     ui.create_window(WindowSpec {
         title: app.name().to_owned(),
         kind: WindowKind::Main,
