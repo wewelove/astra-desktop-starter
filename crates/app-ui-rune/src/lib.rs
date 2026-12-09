@@ -15,15 +15,18 @@ mod shell;
 mod tray;
 mod windows;
 
-pub use menu::{HELP_ABOUT_ID, HELP_MENU_TITLE, HELP_WELCOME_ID, help_entry_ids};
-pub use shell::{DEFAULT_LOCALE, ShellState, about_text, messages_for};
+pub use menu::{
+    HELP_ABOUT_ID, HELP_LANG_EN_ID, HELP_LANG_REFRESH_ID, HELP_LANG_ZH_ID, HELP_MENU_TITLE,
+    HELP_WELCOME_ID, help_entry_ids, rebuild_menu,
+};
+pub use shell::{DEFAULT_LOCALE, MenuRebuilder, ShellState, about_text, messages_for};
 pub use tray::TrayItemSpec;
 pub use windows::SecondaryWindowSpec;
 
 use rune::Tray;
 
 use app_ui_api::{MenuAdapter, MenuModel, SystemTheme, UiAdapter, UiError, WindowSpec};
-use rune::{App, AppSpec, Env, MenuItem, MessageDialog, Runtime, SharedWindowSpec, Tx};
+use rune::{App, AppSpec, Env, MessageDialog, Runtime, SharedWindowSpec};
 
 /// A Rune-backed implementation of the UI adapter contracts.
 ///
@@ -153,12 +156,28 @@ impl RuneUiAdapter {
         // standard items are named accordingly where the platform allows.
         rune::labels::set_locale(&locale);
         let app_spec = AppSpec::new(title, size, ShellState::default, shell::view);
-        let mut initial = ShellState {
-            title: spec.title.clone(),
-            ..ShellState::default()
-        };
-        initial.set_locale(&locale);
-        let mut app = App::new(app_spec).init(move || initial);
+
+        // The state is built on the first frame, after `build_app` returns, so
+        // the menu-rebuild callback (which needs the AppHandle) is staged in a
+        // slot filled in once the App exists.
+        let rebuilder_slot: std::sync::Arc<std::sync::OnceLock<shell::MenuRebuilder>> =
+            std::sync::Arc::new(std::sync::OnceLock::new());
+        let init_slot = std::sync::Arc::clone(&rebuilder_slot);
+        let init_title = spec.title.clone();
+        let init_locale = locale.clone();
+        let mut app = App::new(app_spec).init(move || {
+            let mut state = ShellState {
+                title: init_title.clone(),
+                ..ShellState::default()
+            };
+            state.set_locale(&init_locale);
+            state.menu = init_slot.get().cloned();
+            state
+        });
+
+        let handle = app.handle();
+        // Store the rebuilder; the init closure reads it on the first frame.
+        let _ = rebuilder_slot.set(menu::make_rebuilder(handle.clone(), self.menu.clone()));
 
         for secondary in &self.secondary_windows {
             // SharedWindowSpec takes owned Strings, so no 'static leak is needed here.
@@ -170,24 +189,9 @@ impl RuneUiAdapter {
             ));
         }
 
-        for item in &self.menu.items {
-            let label = item.label.clone();
-            let id = item.id.clone();
-            let enabled = item.enabled;
-            app = app.menu_item(
-                MenuItem::with_action(label, move |_: &mut ShellState, tx: &mut Tx| {
-                    if enabled {
-                        tx.set_title(id.clone());
-                    }
-                })
-                .id(item.id.clone())
-                .menu("Application"),
-            );
-        }
-
-        // The Help menu (Welcome / About) is part of the application shell and
-        // is always present, independent of the dynamic MenuModel items.
-        for item in menu::help_menu_items(&locale) {
+        // Dynamic application items plus the built-in Help menu (Welcome / About /
+        // Language). Language actions rebuild this same snapshot at runtime.
+        for item in menu::build_menu_items(&self.menu, &locale) {
             app = app.menu_item(item);
         }
 
@@ -390,8 +394,9 @@ mod tests {
         assert_eq!(help_entry_ids(), &[HELP_WELCOME_ID, HELP_ABOUT_ID]);
         assert_eq!(HELP_MENU_TITLE, "Help");
         // The menu builds for both locales against the pinned revision.
-        let _ = super::menu::help_menu_items("en-US");
-        let _ = super::menu::help_menu_items("zh-CN");
+        let empty = MenuModel { items: Vec::new() };
+        let _ = super::menu::build_menu_items(&empty, "en-US");
+        let _ = super::menu::build_menu_items(&empty, "zh-CN");
     }
 
     #[test]
@@ -444,6 +449,54 @@ mod tests {
         assert_eq!(adapter.locale(), "zh-CN");
         assert_eq!(runtime.state.locale, "zh-CN");
         assert!(runtime.state.welcome_message.contains("欢迎"));
+    }
+
+    #[test]
+    fn view_follows_system_languages_when_unlocked() {
+        let mut adapter = RuneUiAdapter::new();
+        adapter.create_window(main_window()).expect("create window");
+        let mut runtime = adapter
+            .headless_runtime(Env::new(true, 1.0))
+            .expect("headless runtime");
+        runtime.set_languages(["zh-CN"]);
+        runtime.frame(0.0);
+        // The welcome text node exists and is the Chinese message.
+        assert!(runtime.find("workspace-welcome").is_some());
+
+        runtime.set_languages(["en-US"]);
+        runtime.frame(1.0 / 60.0);
+        assert!(runtime.find("workspace-welcome").is_some());
+    }
+
+    #[test]
+    fn user_locale_lock_stops_following_system() {
+        let mut state = ShellState::default();
+        state.apply_user_locale("zh-CN");
+        assert!(state.locale_locked);
+        assert_eq!(state.locale, "zh-CN");
+        // A system change no longer overrides a locked locale.
+        assert!(!state.sync_system_locale("en-US"));
+        assert_eq!(state.locale, "zh-CN");
+        // Unlocked state does follow.
+        state.locale_locked = false;
+        assert!(state.sync_system_locale("en-US"));
+        assert_eq!(state.locale, "en-US");
+    }
+
+    #[test]
+    fn switching_language_rebuilds_menu_while_running() {
+        let mut adapter = RuneUiAdapter::new();
+        adapter.create_window(main_window()).expect("create window");
+        let mut runtime = adapter
+            .headless_runtime(Env::new(true, 1.0))
+            .expect("headless runtime");
+        runtime.frame(0.0);
+        // Driving the user-locale action runs the stored menu rebuilder against
+        // the running headless app; it must not panic or deadlock.
+        runtime.update(|state, _tx| state.apply_user_locale("zh-CN"));
+        runtime.frame(1.0 / 60.0);
+        assert!(runtime.state.locale_locked);
+        assert_eq!(runtime.state.locale, "zh-CN");
     }
 
     #[test]

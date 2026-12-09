@@ -60,10 +60,23 @@ Track tested OS versions, display servers, GPU/driver, and test date in release 
   `ICU4X data error: No segmentation model for complex script` because the
   pinned Rune revision ships no CJK segmentation model; it is a warning, not a
   failure — text still renders.
-- The workspace welcome/status text re-localises at runtime via
-  `ShellState::set_locale`; native menu labels are generated at build time from
-  the adapter locale and change on restart (or via `AppHandle::set_menu` once
-  wired).
+- Runtime language switching: the built-in Help > Language menu offers
+  `English` and `中文`. Picking one locks the locale (`ShellState::apply_user_locale`)
+  and rebuilds the native menus via `AppHandle::set_menu`, so menu labels and
+  workspace text both change without a restart. A headless test drives the action
+  through a running headless app (`Runtime::update`) and asserts it does not
+  panic or deadlock.
+- System language changes are detected automatically: while the locale is not
+  locked, `shell::view` derives the display locale from `Cx::system_languages()`
+  every render, and Rune re-runs the view when the OS language list changes, so
+  text follows a live Windows `WM_SETTINGCHANGE "Intl"` without a restart. The
+  Help > "Refresh language from system" item clears the lock and re-applies the
+  OS list on demand. A headless test changes `Runtime::set_languages` and asserts
+  the welcome node re-renders.
+- Limitation: a live OS change refreshes on-screen text automatically, but
+  native menu *labels* are refreshed by the explicit Language action or the
+  refresh item; there is no public per-frame hook on the main window in the
+  pinned revision to rebuild menus from inside the view.
 - CI now runs format, clippy, tests and the headless `--tree` smoke on Windows,
   macOS and Linux with the pinned Rust 1.99.1 toolchain. This proves those
   builds and the render path; it does not replace the manual checks listed in

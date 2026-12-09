@@ -1,20 +1,33 @@
-//! Built-in application menus.
+//! Built-in application menus and runtime menu rebuilding.
 //!
-//! The Help menu is part of the application shell rather than a dynamic
-//! `MenuModel` item, so its entries and their actions are defined here against
-//! the pinned Rune UI revision (`MenuItem::with_action(...).id(...).menu(...)`).
-//! Labels are localised through `app-i18n`.
+//! The Help menu (Welcome / About / Language) is part of the application shell
+//! rather than a dynamic `MenuModel` item. It is defined here against the pinned
+//! Rune UI revision (`MenuItem::with_action(...).id(...).menu(...)`) and
+//! localised through `app-i18n`.
+//!
+//! Menus are built at startup; [`rebuild_menu`] replaces the whole snapshot at
+//! runtime (via `AppHandle::set_menu`) so labels follow a language change. The
+//! shell state holds the rebuild callback and invokes it from its locale methods.
 
-use rune::{MenuItem, MessageDialog};
+use rune::{AppHandle, MenuItem, MessageDialog};
 
 use crate::ShellState;
-use crate::shell::messages_for;
+use crate::shell::{MenuRebuilder, messages_for};
 
 /// Stable id of the Help > Welcome item.
 pub const HELP_WELCOME_ID: &str = "help-welcome";
 
 /// Stable id of the Help > About item.
 pub const HELP_ABOUT_ID: &str = "help-about";
+
+/// Stable id of the Help > Language > English item.
+pub const HELP_LANG_EN_ID: &str = "help-lang-en";
+
+/// Stable id of the Help > Language > 中文 item.
+pub const HELP_LANG_ZH_ID: &str = "help-lang-zh";
+
+/// Stable id of the Help > "Refresh language from system" item.
+pub const HELP_LANG_REFRESH_ID: &str = "help-lang-refresh";
 
 /// Default top-level Help menu title (English). Localised at build time.
 pub const HELP_MENU_TITLE: &str = "Help";
@@ -26,15 +39,31 @@ pub fn help_entry_ids() -> &'static [&'static str] {
     &[HELP_WELCOME_ID, HELP_ABOUT_ID]
 }
 
-/// Builds the Help menu items for `locale`.
+/// Builds the full menu snapshot for `locale`.
 ///
-/// Help > Welcome switches the workspace to the Welcome section and re-localises
-/// its message. Help > About opens a native modal dialog with technical build
-/// information; on hosts without native dialogs (including headless runs)
-/// `show()` returns `None` and no dialog appears.
-pub fn help_menu_items(locale: &str) -> Vec<MenuItem<ShellState>> {
+/// `menu` is the dynamic application menu. Language actions mutate shell state,
+/// whose locale methods invoke the rebuild callback to refresh labels.
+pub fn build_menu_items(menu: &app_ui_api::MenuModel, locale: &str) -> Vec<MenuItem<ShellState>> {
     let messages = messages_for(locale);
     let menu_title = messages.help_menu_title();
+
+    let mut items = Vec::new();
+
+    // Dynamic application items from the neutral MenuModel.
+    for item in &menu.items {
+        let label = item.label.clone();
+        let id = item.id.clone();
+        let enabled = item.enabled;
+        items.push(
+            MenuItem::with_action(label, move |_: &mut ShellState, tx: &mut rune::Tx| {
+                if enabled {
+                    tx.set_title(id.clone());
+                }
+            })
+            .id(item.id.clone())
+            .menu("Application"),
+        );
+    }
 
     let welcome = MenuItem::with_action(
         messages.help_welcome_label(),
@@ -58,5 +87,55 @@ pub fn help_menu_items(locale: &str) -> Vec<MenuItem<ShellState>> {
     .id(HELP_ABOUT_ID)
     .menu(menu_title);
 
-    vec![welcome, about]
+    let en = MenuItem::with_action("English", |state: &mut ShellState, _tx| {
+        state.apply_user_locale("en-US");
+    })
+    .id(HELP_LANG_EN_ID)
+    .menu(menu_title);
+
+    let zh = MenuItem::with_action("中文", |state: &mut ShellState, _tx| {
+        state.apply_user_locale("zh-CN");
+    })
+    .id(HELP_LANG_ZH_ID)
+    .menu(menu_title);
+
+    let refresh = MenuItem::with_action(
+        "Refresh language from system",
+        |state: &mut ShellState, _tx| {
+            // Explicitly follow the OS again, clearing any user lock.
+            state.locale_locked = false;
+            let detected = crate::RuneUiAdapter::detect_system_locale();
+            state.sync_system_locale(&detected);
+        },
+    )
+    .id(HELP_LANG_REFRESH_ID)
+    .menu(menu_title);
+
+    items.push(welcome);
+    items.push(about);
+    items.push(en);
+    items.push(zh);
+    items.push(refresh);
+    items
+}
+
+/// Replaces the running app's menus with a `locale`-localised snapshot.
+///
+/// Returns the backend error string when the platform rejects the snapshot
+/// (for example on Linux, which does not support native menus).
+pub fn rebuild_menu(
+    handle: &AppHandle<ShellState>,
+    menu: &app_ui_api::MenuModel,
+    locale: &str,
+) -> Result<(), String> {
+    rune::labels::set_locale(locale);
+    let items = build_menu_items(menu, locale);
+    handle.set_menu(items).map_err(|error| error.to_string())
+}
+
+/// Builds the callback the shell stores in [`ShellState::menu`].
+pub fn make_rebuilder(handle: AppHandle<ShellState>, menu: app_ui_api::MenuModel) -> MenuRebuilder {
+    std::sync::Arc::new(move |locale: &str| {
+        let _ = rebuild_menu(&handle, &menu, locale);
+    })
 }

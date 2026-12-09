@@ -3,6 +3,8 @@
 //! All surfaces are ordinary Rune elements so they can be built and inspected
 //! headlessly. No OS handles or framework types leave this module.
 
+use std::sync::Arc;
+
 use app_i18n::Messages;
 use rune::tok::{self, type_};
 use rune::{Cx, El, col, el, row, text};
@@ -10,17 +12,72 @@ use rune::{Cx, El, col, el, row, text};
 /// Default locale used when none is configured.
 pub const DEFAULT_LOCALE: &str = "en-US";
 
+/// Callback that rebuilds the native menus for a locale.
+///
+/// Supplied by [`RuneUiAdapter`](crate::RuneUiAdapter) so the shell can refresh
+/// menu labels when the language changes, without holding a framework handle in
+/// plain state.
+pub type MenuRebuilder = Arc<dyn Fn(&str) + Send + Sync>;
+
 /// State owned by the shell view.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// The `menu` callback is wiring, not data: it is excluded from `Debug`,
+/// `Clone`, `PartialEq` and `Eq` so the state stays cheap to copy and compare.
 pub struct ShellState {
     pub title: String,
     pub active_section: String,
     pub status: String,
     /// BCP-47 locale tag controlling the shell's localised strings.
     pub locale: String,
+    /// Whether the user explicitly picked a language; if set, the shell stops
+    /// following OS language changes.
+    pub locale_locked: bool,
     /// Message rendered by the workspace when `active_section` is `"Welcome"`.
     pub welcome_message: String,
+    /// Rebuilds native menus for a new locale; `None` in plain/headless state.
+    pub menu: Option<MenuRebuilder>,
 }
+
+impl std::fmt::Debug for ShellState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ShellState")
+            .field("title", &self.title)
+            .field("active_section", &self.active_section)
+            .field("status", &self.status)
+            .field("locale", &self.locale)
+            .field("locale_locked", &self.locale_locked)
+            .field("welcome_message", &self.welcome_message)
+            .field("menu", &self.menu.is_some())
+            .finish()
+    }
+}
+
+impl Clone for ShellState {
+    fn clone(&self) -> Self {
+        Self {
+            title: self.title.clone(),
+            active_section: self.active_section.clone(),
+            status: self.status.clone(),
+            locale: self.locale.clone(),
+            locale_locked: self.locale_locked,
+            welcome_message: self.welcome_message.clone(),
+            menu: self.menu.clone(),
+        }
+    }
+}
+
+impl PartialEq for ShellState {
+    fn eq(&self, other: &Self) -> bool {
+        self.title == other.title
+            && self.active_section == other.active_section
+            && self.status == other.status
+            && self.locale == other.locale
+            && self.locale_locked == other.locale_locked
+            && self.welcome_message == other.welcome_message
+    }
+}
+
+impl Eq for ShellState {}
 
 impl Default for ShellState {
     fn default() -> Self {
@@ -32,7 +89,9 @@ impl Default for ShellState {
             active_section: "Welcome".to_owned(),
             status,
             locale,
+            locale_locked: false,
             welcome_message,
+            menu: None,
         }
     }
 }
@@ -57,11 +116,41 @@ impl ShellState {
     /// Changes the shell locale and re-localises the welcome and status text.
     ///
     /// `active_section` stays a stable key; only its display label changes.
+    /// This does not lock the locale: OS changes may still override it.
     pub fn set_locale(&mut self, locale: &str) {
         self.locale = locale.to_owned();
+        self.relocalise();
+    }
+
+    fn relocalise(&mut self) {
         let messages = messages_for(&self.locale);
         self.welcome_message = messages.welcome().to_owned();
         self.status = messages.status_ready().to_owned();
+    }
+
+    /// Applies a locale the user picked and locks it so OS language changes no
+    /// longer override it, then rebuilds the native menus.
+    pub fn apply_user_locale(&mut self, locale: &str) {
+        self.locale_locked = true;
+        self.set_locale(locale);
+        if let Some(rebuild) = &self.menu {
+            rebuild(&self.locale);
+        }
+    }
+
+    /// Follows an OS language change when the user has not locked the locale.
+    ///
+    /// Returns `true` when the locale changed, so the caller can decide whether
+    /// to rebuild menus (the shell does it here via the menu callback).
+    pub fn sync_system_locale(&mut self, detected: &str) -> bool {
+        if self.locale_locked || self.locale == detected {
+            return false;
+        }
+        self.set_locale(detected);
+        if let Some(rebuild) = &self.menu {
+            rebuild(&self.locale);
+        }
+        true
     }
 }
 
@@ -87,9 +176,17 @@ pub fn about_text(locale: &str) -> String {
 /// Every surface has a stable key and an accessibility role so headless tree
 /// tests can find it: `"toolbar"`, `"sidebar"`, `"workspace"` (with
 /// `"workspace-navigator"` and `"workspace-content"` panes), and `"status-bar"`.
-pub fn view(state: &ShellState, _: &mut Cx<ShellState>) -> El {
+pub fn view(state: &ShellState, cx: &mut Cx<ShellState>) -> El {
     let t = tok::theme(true);
-    let messages = messages_for(&state.locale);
+    // Follow the OS language when the user has not locked one. Rune re-runs the
+    // view when the OS language list changes, so this re-detects automatically.
+    let locale = if state.locale_locked {
+        state.locale.clone()
+    } else {
+        let detected = app_i18n::best_supported_locale(cx.system_languages());
+        detected.as_str().to_owned()
+    };
+    let messages = messages_for(&locale);
 
     let toolbar = row()
         .key("toolbar")
@@ -144,8 +241,10 @@ pub fn view(state: &ShellState, _: &mut Cx<ShellState>) -> El {
         .fill(t.bg)
         .child(heading);
     if state.active_section == "Welcome" {
+        // Derive from the locale so an OS language change updates the text on
+        // Rune's re-run even before the state locale is synced.
         content = content.child(
-            text(state.welcome_message.as_str())
+            text(messages.welcome())
                 .key("workspace-welcome")
                 .color(t.text),
         );
@@ -173,7 +272,7 @@ pub fn view(state: &ShellState, _: &mut Cx<ShellState>) -> El {
         .h(24.0)
         .px(12.0)
         .fill(t.card)
-        .child(text(state.status.as_str()).color(t.text));
+        .child(text(messages.status_ready()).color(t.text));
 
     col()
         .key("shell")
