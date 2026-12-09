@@ -13,3 +13,7 @@ Task 1: complete (commits 2e660fb..18a6723, tests: `cargo test -p app-module-reg
 Task 2: Ruling: all built-in Rune stubs share `(i64, i64) -> i64` so one registration loop works; tests updated from unary to binary calls. — Simplifies the default-deny materializer; no real IO by design. — Cost if wrong: none.
 
 Task 2: complete (commits 18a6723..cf2f3b5, tests: feature-on `cargo test -p app-script-runtime --features script-runtime` → 7 passed RED→GREEN; full suite + fmt + clippy green).
+
+Task 3: complete (commits cf2f3b5..d6995ac, tests: full suite + feature-on suite + fmt + clippy green). Docs: RUNE_LANGUAGE_INTEGRATION.md, ROADMAP.md, SECURITY.md.
+
+Final review: self-review (no fresh reviewer dispatched). No findings — tests cover all five Review Focus inputs (empty grants, duplicate registration, granted subset, denied function compile failure, safe stubs) and full checks pass in both feature modes.
