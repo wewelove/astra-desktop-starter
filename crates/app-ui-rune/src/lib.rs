@@ -11,11 +11,13 @@
 //! the pinned revision.
 
 mod shell;
+mod windows;
 
 pub use shell::ShellState;
+pub use windows::SecondaryWindowSpec;
 
 use app_ui_api::{MenuAdapter, MenuModel, SystemTheme, UiAdapter, UiError, WindowSpec};
-use rune::{App, AppSpec, Env, MenuItem, MessageDialog, Runtime, Tx};
+use rune::{App, AppSpec, Env, MenuItem, MessageDialog, Runtime, SharedWindowSpec, Tx};
 
 /// A Rune-backed implementation of the UI adapter contracts.
 ///
@@ -26,6 +28,7 @@ use rune::{App, AppSpec, Env, MenuItem, MessageDialog, Runtime, Tx};
 pub struct RuneUiAdapter {
     window: Option<WindowSpec>,
     menu: MenuModel,
+    secondary_windows: Vec<SecondaryWindowSpec>,
 }
 
 impl Default for RuneUiAdapter {
@@ -40,6 +43,7 @@ impl RuneUiAdapter {
         Self {
             window: None,
             menu: MenuModel { items: Vec::new() },
+            secondary_windows: Vec::new(),
         }
     }
 
@@ -51,6 +55,37 @@ impl RuneUiAdapter {
     /// Returns the currently configured application menu.
     pub fn application_menu(&self) -> &MenuModel {
         &self.menu
+    }
+
+    /// Returns the registered secondary windows.
+    pub fn secondary_windows(&self) -> &[SecondaryWindowSpec] {
+        &self.secondary_windows
+    }
+
+    /// Registers a secondary window sharing the application's state.
+    pub fn register_secondary_window(&mut self, spec: SecondaryWindowSpec) -> Result<(), UiError> {
+        if spec.key.trim().is_empty() {
+            return Err(UiError::Failed(
+                "secondary window key must be non-empty".to_owned(),
+            ));
+        }
+        if self
+            .secondary_windows
+            .iter()
+            .any(|existing| existing.key == spec.key)
+        {
+            return Err(UiError::Failed(format!(
+                "duplicate secondary window key: {}",
+                spec.key
+            )));
+        }
+        if spec.width == 0 || spec.height == 0 {
+            return Err(UiError::Failed(
+                "secondary window size must be non-zero".to_owned(),
+            ));
+        }
+        self.secondary_windows.push(spec);
+        Ok(())
     }
 
     /// Builds a Rune app from the accumulated window and menu configuration.
@@ -75,6 +110,17 @@ impl RuneUiAdapter {
             ..ShellState::default()
         };
         let mut app = App::new(app_spec).init(move || initial);
+
+        for secondary in &self.secondary_windows {
+            let key: &'static str = Box::leak(secondary.key.clone().into_boxed_str());
+            let secondary_title: &'static str = Box::leak(secondary.title.clone().into_boxed_str());
+            let _handle = app.shared_window(SharedWindowSpec::new(
+                key,
+                secondary_title,
+                (secondary.width as f32, secondary.height as f32),
+                windows::secondary_view,
+            ));
+        }
 
         for item in &self.menu.items {
             let label = item.label.clone();
@@ -278,6 +324,36 @@ mod tests {
         let _supported = rune::MessageDialog::is_supported();
         let adapter = RuneUiAdapter::new();
         let _ = &adapter;
+    }
+
+    #[test]
+    fn secondary_window_registration_rejects_empty_and_duplicate_keys() {
+        let mut adapter = RuneUiAdapter::new();
+
+        assert!(
+            adapter
+                .register_secondary_window(super::windows::SecondaryWindowSpec {
+                    key: String::new(),
+                    title: "Bad".to_owned(),
+                    width: 320,
+                    height: 200,
+                })
+                .is_err()
+        );
+
+        let good = super::windows::SecondaryWindowSpec {
+            key: "inspector".to_owned(),
+            title: "Inspector".to_owned(),
+            width: 320,
+            height: 200,
+        };
+        adapter
+            .register_secondary_window(good.clone())
+            .expect("valid secondary window");
+        assert!(
+            adapter.register_secondary_window(good).is_err(),
+            "duplicate key must be rejected"
+        );
     }
 
     #[test]
