@@ -80,12 +80,15 @@ Track tested OS versions, display servers, GPU/driver, and test date in release 
 - Theme switching: the built-in Help > Theme menu offers `System`, `Light` and
   `Dark`. `shell::view` resolves the palette with `tok::theme(dark)`, where
   `dark = ThemeMode::is_dark(cx.system_dark())`, so `System` follows the OS and
-  explicit modes force light/dark. Picking a mode calls
-  `ShellState::apply_theme`, which drives the native chrome through
-  `AppHandle::set_color_scheme` (`ColorScheme::{System,Light,Dark}`). The initial
-  mode comes from `AppConfig.theme` (`system`/`light`/`dark`) and is applied with
-  `App::color_scheme`. Headless tests cover theme config, live switching, and
-  palette resolution; live OS appearance changes re-run the view for `System`.
+  explicit modes force light/dark. Each Theme action also pushes the scheme
+  through its own `Tx::set_color_scheme`, the same-turn path Rune paints the
+  native title bar and Win32 menu bar from (`Host::apply_tx_color_scheme` ->
+  `sync_windows_menu_theme`); `AppHandle::set_color_scheme` alone is only queued
+  for a later turn and Windows skips the menu repaint when the window is no
+  longer focused by then. The initial mode comes from `AppConfig.theme`
+  (`system`/`light`/`dark`) and is applied with `App::color_scheme`. Headless
+  tests cover theme config, live switching, the palette repaint, and palette
+  resolution; live OS appearance changes re-run the view for `System`.
 - CI now runs format, clippy, tests and the headless `--tree` smoke on Windows,
   macOS and Linux with the pinned Rust 1.99.1 toolchain. This proves those
   builds and the render path; it does not replace the manual checks listed in

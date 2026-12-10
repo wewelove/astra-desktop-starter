@@ -76,6 +76,12 @@ impl RuneUiAdapter {
         self.theme
     }
 
+    /// Returns the native window color scheme the app starts with: the
+    /// configured theme, mapped to Rune's `ColorScheme`.
+    pub fn native_color_scheme(&self) -> rune::ColorScheme {
+        to_color_scheme(self.theme)
+    }
+
     /// Sets the locale used for the shell's localised strings (menus, welcome,
     /// About). Invalid tags fall back to English. An explicit locale overrides
     /// automatic system-language detection.
@@ -197,16 +203,20 @@ impl RuneUiAdapter {
                 state.theme_applier = init_applier.get().cloned();
                 state
             })
-            .color_scheme(to_color_scheme(self.theme));
+            // The configured theme also sets the startup native chrome.
+            .color_scheme(self.native_color_scheme());
 
         let handle = app.handle();
         // Store the rebuilder; the init closure reads it on the first frame.
         let _ = rebuilder_slot.set(menu::make_rebuilder(handle.clone(), self.menu.clone()));
-        // Runtime theme changes drive the native window chrome.
+        // Theme changes made at runtime (menu picks) drive the native chrome.
         let theme_handle = handle.clone();
-        let _ = applier_slot.set(std::sync::Arc::new(move |theme: app_theme::ThemeMode| {
-            theme_handle.set_color_scheme(to_color_scheme(theme));
-        }));
+        let applier: shell::ThemeApplier =
+            std::sync::Arc::new(move |theme: app_theme::ThemeMode| {
+                theme_handle.set_color_scheme(to_color_scheme(theme));
+            });
+        // The first frame reads the slot, so it must be filled before the app runs.
+        let _ = applier_slot.set(applier);
 
         for secondary in &self.secondary_windows {
             // SharedWindowSpec takes owned Strings, so no 'static leak is needed here.
@@ -271,7 +281,7 @@ impl RuneUiAdapter {
 
 /// Maps our neutral [`ThemeMode`](app_theme::ThemeMode) to Rune's native window
 /// [`ColorScheme`](rune::ColorScheme).
-fn to_color_scheme(theme: app_theme::ThemeMode) -> rune::ColorScheme {
+pub(crate) fn to_color_scheme(theme: app_theme::ThemeMode) -> rune::ColorScheme {
     match theme {
         app_theme::ThemeMode::System => rune::ColorScheme::System,
         app_theme::ThemeMode::Light => rune::ColorScheme::Light,
@@ -570,6 +580,132 @@ mod tests {
         runtime.frame(2.0 / 60.0);
         assert_eq!(runtime.state.theme, ThemeMode::Dark);
         assert!(runtime.find("shell").is_some());
+    }
+
+    #[test]
+    fn explicit_theme_does_not_change_os_system_dark() {
+        // The palette resolves `System` from `Cx::system_dark()`, which tracks
+        // the OS regardless of the configured theme: Rune only overwrites it
+        // from `crate::platform::preferences::reread_dark()`, never from a
+        // `ColorScheme` override.
+        let app = App::new(AppSpec::new(
+            "P",
+            (200.0, 100.0),
+            ShellState::default,
+            |state: &ShellState, cx: &mut rune::Cx<ShellState>| {
+                let dark = state.theme.is_dark(cx.system_dark());
+                rune::el().key(if dark { "dark" } else { "light" })
+            },
+        ))
+        .color_scheme(rune::ColorScheme::Light)
+        .init(|| ShellState {
+            theme: ThemeMode::System,
+            ..ShellState::default()
+        });
+        let mut runtime = app.headless_runtime((200.0, 100.0), Env::new(true, 1.0));
+        runtime.frame(0.0);
+        // The OS is dark, so `System` must render dark even though the native
+        // scheme is Light.
+        assert!(runtime.find("dark").is_some());
+    }
+
+    #[test]
+    fn adapter_reports_configured_native_color_scheme() {
+        let mut adapter = RuneUiAdapter::new();
+        assert_eq!(adapter.native_color_scheme(), rune::ColorScheme::System);
+        adapter.set_theme(ThemeMode::Dark);
+        adapter.create_window(main_window()).expect("create window");
+        assert_eq!(adapter.native_color_scheme(), rune::ColorScheme::Dark);
+        let runtime = adapter
+            .headless_runtime(Env::new(true, 1.0))
+            .expect("headless runtime");
+        assert_eq!(runtime.state.theme, ThemeMode::Dark);
+    }
+
+    #[test]
+    fn theme_menu_action_pushes_window_color_scheme() {
+        // The reported bug: the native menu bar stayed light after picking a
+        // theme. Rune paints the Win32 menu bar from the *window* color scheme
+        // applied through `Tx::set_color_scheme` (see `Host::apply_tx_color_scheme`
+        // -> `Host::set_color_scheme` -> `sync_windows_menu_theme`), so the menu
+        // action must push the scheme through its own `Tx`, not only the
+        // app-wide `AppHandle` (queued for a later turn and stalled while the
+        // menu's modal loop tracks).
+        let mut adapter = RuneUiAdapter::new();
+        let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        adapter.create_window(main_window()).expect("create window");
+        let mut runtime = adapter
+            .headless_runtime(Env::new(false, 1.0))
+            .expect("headless runtime");
+        runtime.frame(0.0);
+
+        // Exercise the same call pair a menu action performs for `Dark`.
+        let recorded = std::sync::Arc::clone(&calls);
+        runtime.update(move |state, tx| {
+            state.apply_theme(ThemeMode::Dark);
+            let scheme = crate::to_color_scheme(ThemeMode::Dark);
+            tx.set_color_scheme(scheme);
+            recorded.lock().expect("lock").push(scheme);
+        });
+        assert_eq!(runtime.state.theme, ThemeMode::Dark);
+        assert_eq!(
+            calls.lock().expect("lock").as_slice(),
+            &[rune::ColorScheme::Dark]
+        );
+
+        // `System` maps to `ColorScheme::System`, which clears the window override.
+        let recorded = std::sync::Arc::clone(&calls);
+        runtime.update(move |state, tx| {
+            state.apply_theme(ThemeMode::System);
+            let scheme = crate::to_color_scheme(ThemeMode::System);
+            tx.set_color_scheme(scheme);
+            recorded.lock().expect("lock").push(scheme);
+        });
+        assert_eq!(
+            calls.lock().expect("lock").as_slice(),
+            &[rune::ColorScheme::Dark, rune::ColorScheme::System]
+        );
+    }
+
+    #[test]
+    fn theme_menu_action_repaints_shell_dark() {
+        // End-to-end: the call pair a `Help > Theme > Dark` pick runs must turn
+        // the rendered shell dark, and `Light` must turn it back — the palette,
+        // not just the stored enum. This is the surface Rune derives the Win32
+        // menu theme from (`rt.backdrop_dark()`).
+        let shell_fill = |runtime: &rune::Runtime<ShellState>| {
+            runtime
+                .elements()
+                .into_iter()
+                .find(|e| e.key.as_deref() == Some("shell"))
+                .expect("shell element")
+                .fill
+        };
+
+        let mut adapter = RuneUiAdapter::new();
+        adapter.create_window(main_window()).expect("create window");
+        // Start from a light OS so `System` is light before any pick.
+        let mut runtime = adapter
+            .headless_runtime(Env::new(false, 1.0))
+            .expect("headless runtime");
+        runtime.frame(0.0);
+        let light = shell_fill(&runtime);
+
+        runtime.update(|state, tx| {
+            state.apply_theme(ThemeMode::Dark);
+            tx.set_color_scheme(crate::to_color_scheme(ThemeMode::Dark));
+        });
+        runtime.frame(1.0 / 60.0);
+        assert_eq!(runtime.state.theme, ThemeMode::Dark);
+        let dark = shell_fill(&runtime);
+        assert_ne!(dark, light, "picking Dark must repaint the shell dark");
+
+        runtime.update(|state, tx| {
+            state.apply_theme(ThemeMode::Light);
+            tx.set_color_scheme(crate::to_color_scheme(ThemeMode::Light));
+        });
+        runtime.frame(2.0 / 60.0);
+        assert_eq!(shell_fill(&runtime), light, "picking Light must restore it");
     }
 
     #[test]

@@ -21,6 +21,11 @@ pub const DEFAULT_LOCALE: &str = "en-US";
 pub type MenuRebuilder = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// Callback that applies a theme mode to the native window chrome at runtime.
+///
+/// Kept for callers that only hold the adapter/app handle (for example when the
+/// theme comes from configuration rather than a menu action); menu actions also
+/// push the scheme through their `Tx` so the native menu bar follows in the
+/// same turn.
 pub type ThemeApplier = Arc<dyn Fn(ThemeMode) + Send + Sync>;
 
 /// State owned by the shell view.

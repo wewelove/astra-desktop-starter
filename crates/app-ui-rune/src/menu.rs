@@ -13,6 +13,17 @@ use rune::{AppHandle, MenuItem, MessageDialog};
 
 use crate::ShellState;
 use crate::shell::{MenuRebuilder, messages_for};
+use app_theme::ThemeMode;
+
+/// Pushes a theme to the window's native chrome through the running `Tx`.
+///
+/// This is the path Rune paints the title bar and the Win32 menu bar from, and
+/// it runs in the same turn that mutated the shell state, so the menu follows
+/// the pick immediately. `AppHandle::set_color_scheme` alone is only queued for
+/// a later turn and can stall while a native menu's modal loop tracks.
+fn apply_window_scheme(tx: &mut rune::Tx, theme: ThemeMode) {
+    tx.set_color_scheme(crate::to_color_scheme(theme));
+}
 
 /// Stable id of the Help > Welcome item.
 pub const HELP_WELCOME_ID: &str = "help-welcome";
@@ -123,16 +134,19 @@ pub fn build_menu_items(menu: &app_ui_api::MenuModel, locale: &str) -> Vec<MenuI
     let theme = MenuItem::submenu(
         "Theme",
         [
-            MenuItem::with_action("System", |state: &mut ShellState, _tx| {
-                state.apply_theme(app_theme::ThemeMode::System);
+            MenuItem::with_action("System", |state: &mut ShellState, tx: &mut rune::Tx| {
+                state.apply_theme(ThemeMode::System);
+                apply_window_scheme(tx, ThemeMode::System);
             })
             .id(HELP_THEME_SYSTEM_ID),
-            MenuItem::with_action("Light", |state: &mut ShellState, _tx| {
-                state.apply_theme(app_theme::ThemeMode::Light);
+            MenuItem::with_action("Light", |state: &mut ShellState, tx: &mut rune::Tx| {
+                state.apply_theme(ThemeMode::Light);
+                apply_window_scheme(tx, ThemeMode::Light);
             })
             .id(HELP_THEME_LIGHT_ID),
-            MenuItem::with_action("Dark", |state: &mut ShellState, _tx| {
-                state.apply_theme(app_theme::ThemeMode::Dark);
+            MenuItem::with_action("Dark", |state: &mut ShellState, tx: &mut rune::Tx| {
+                state.apply_theme(ThemeMode::Dark);
+                apply_window_scheme(tx, ThemeMode::Dark);
             })
             .id(HELP_THEME_DARK_ID),
         ],
