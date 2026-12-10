@@ -95,3 +95,11 @@ Track tested OS versions, display servers, GPU/driver, and test date in release 
   macOS and Linux with the pinned Rust 1.99.1 toolchain. This proves those
   builds and the render path; it does not replace the manual checks listed in
   `docs/PLATFORM_SMOKE_TESTS.md`.
+- A separate `astra-gallery` binary demonstrates every rune-kit component in
+  nine groups (tokens → basics → controls → containers → overlays → feedback →
+  shell → content → headless). It enables all optional rune-kit features and
+  uses `Kit::neutral` instead of the product app's `rune::tok` palette. Its
+  headless `--tree` smoke verifies all nine navigable groups and every scene;
+  the Windows real-window screenshot was not captured in this session because
+  the harness' screen-capture helper failed (`CopyFromScreen`), so the gallery
+  remains unverified on a real Windows desktop and on macOS/Linux.

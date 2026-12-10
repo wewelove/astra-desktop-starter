@@ -25,3 +25,11 @@
 - [ ] Manual platform smoke tests (checklist in docs/PLATFORM_SMOKE_TESTS.md; real desktop runs pending)
 - [ ] Accessibility, IME, DPI and GPU fallback validation (pending real hardware/AT)
 - [x] Packaging, signing, update and crash-reporting strategy documented (docs/RELEASE_STRATEGY.md; credentials/services not configured)
+
+## Phase 5 — Rune-kit component gallery
+- [x] Component reference with all public exports and minimal examples (`docs/RUNE_KIT_COMPONENTS.md`)
+- [x] Staged plan, global-to-local (`docs/RUNE_KIT_GALLERY_PLAN.md`)
+- [x] `apps/gallery`: 9 groups, 56 scenes, boot CLI (`--theme`/`--locale`/`--scene`)
+- [x] Doc examples compile-tested (`crates/app-ui-rune/tests/kit_examples.rs`, 9 blocks)
+- [x] All optional rune-kit features enabled in the gallery (`markdown`/`mermaid`/`math`/`serde`)
+- [ ] macOS/Linux gallery runtime smoke (no host available)

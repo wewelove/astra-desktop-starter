@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
   "apps/desktop",
+  "apps/gallery",
   "crates/app-core",
   "crates/app-config",
   "crates/app-i18n",
@@ -37,6 +38,8 @@ uuid = { version = "1", features = ["v4", "serde"] }
 # docs/decisions/0003-rune-ui-revision.md. Every Rune dependency and [patch.crates-io]
 # entry below MUST use the same git URL and rev, otherwise Cargo skips the patches.
 rune = { git = "https://github.com/anomalyco/rune", rev = "880390d51a5cf8ce905f0339d2d89e6e2c607153" }
+# The gallery enables every optional component feature; the product app keeps
+# the default (`syntax`) set to avoid pulling markdown/math dependencies into it.
 rune-kit = { git = "https://github.com/anomalyco/rune", rev = "880390d51a5cf8ce905f0339d2d89e6e2c607153" }
 rune-headless = { git = "https://github.com/anomalyco/rune", rev = "880390d51a5cf8ce905f0339d2d89e6e2c607153" }
 

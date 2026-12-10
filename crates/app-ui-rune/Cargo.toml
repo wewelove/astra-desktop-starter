@@ -11,3 +11,7 @@ app-theme = { path = "../app-theme" }
 rune.workspace = true
 rune-kit.workspace = true
 rune-headless.workspace = true
+
+[dev-dependencies]
+# The doc examples cover every component, including feature-gated ones.
+rune-kit = { workspace = true, features = ["markdown", "mermaid", "math", "serde"] }

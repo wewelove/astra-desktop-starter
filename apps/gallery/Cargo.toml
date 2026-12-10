@@ -1,0 +1,17 @@
+[package]
+name = "astra-gallery"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "astra-gallery"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+app-i18n = { path = "../../crates/app-i18n" }
+app-theme = { path = "../../crates/app-theme" }
+rune.workspace = true
+rune-kit = { workspace = true, features = ["markdown", "mermaid", "math", "serde"] }
+rune-headless.workspace = true
