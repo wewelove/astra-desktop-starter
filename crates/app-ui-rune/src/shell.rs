@@ -13,25 +13,17 @@ use rune::{Cx, El, col, el, row, text};
 /// Default locale used when none is configured.
 pub const DEFAULT_LOCALE: &str = "en-US";
 
-/// Callback that rebuilds the native menus for a locale.
-///
-/// Supplied by [`RuneUiAdapter`](crate::RuneUiAdapter) so the shell can refresh
-/// menu labels when the language changes, without holding a framework handle in
-/// plain state.
-pub type MenuRebuilder = Arc<dyn Fn(&str) + Send + Sync>;
-
 /// Callback that applies a theme mode to the native window chrome at runtime.
 ///
 /// Kept for callers that only hold the adapter/app handle (for example when the
-/// theme comes from configuration rather than a menu action); menu actions also
-/// push the scheme through their `Tx` so the native menu bar follows in the
-/// same turn.
+/// theme comes from configuration rather than a menu action); the in-window
+/// menubar actions push the scheme through their `Tx` instead.
 pub type ThemeApplier = Arc<dyn Fn(ThemeMode) + Send + Sync>;
 
 /// State owned by the shell view.
 ///
-/// The `menu` callback is wiring, not data: it is excluded from `Debug`,
-/// `Clone`, `PartialEq` and `Eq` so the state stays cheap to copy and compare.
+/// The in-window rune-kit menubar is rebuilt from `menu_model` and the localised
+/// strings every frame, so a language change relabels it without extra wiring.
 pub struct ShellState {
     pub title: String,
     pub active_section: String,
@@ -43,12 +35,14 @@ pub struct ShellState {
     pub locale_locked: bool,
     /// Message rendered by the workspace when `active_section` is `"Welcome"`.
     pub welcome_message: String,
-    /// Rebuilds native menus for a new locale; `None` in plain/headless state.
-    pub menu: Option<MenuRebuilder>,
+    /// Dynamic Application-menu items rendered by the in-window menubar.
+    pub menu_model: app_ui_api::MenuModel,
     /// Current theme mode (`system`, `light`, `dark`).
     pub theme: ThemeMode,
     /// Applies a theme to the native window chrome; `None` in plain/headless state.
     pub theme_applier: Option<ThemeApplier>,
+    /// Key of the rune-kit menubar menu that is open, if any.
+    pub open_menu: Option<String>,
 }
 
 impl std::fmt::Debug for ShellState {
@@ -60,9 +54,10 @@ impl std::fmt::Debug for ShellState {
             .field("locale", &self.locale)
             .field("locale_locked", &self.locale_locked)
             .field("welcome_message", &self.welcome_message)
-            .field("menu", &self.menu.is_some())
+            .field("menu_items", &self.menu_model.items.len())
             .field("theme", &self.theme)
             .field("theme_applier", &self.theme_applier.is_some())
+            .field("open_menu", &self.open_menu)
             .finish()
     }
 }
@@ -76,9 +71,10 @@ impl Clone for ShellState {
             locale: self.locale.clone(),
             locale_locked: self.locale_locked,
             welcome_message: self.welcome_message.clone(),
-            menu: self.menu.clone(),
+            menu_model: self.menu_model.clone(),
             theme: self.theme,
             theme_applier: self.theme_applier.clone(),
+            open_menu: self.open_menu.clone(),
         }
     }
 }
@@ -92,6 +88,7 @@ impl PartialEq for ShellState {
             && self.locale_locked == other.locale_locked
             && self.welcome_message == other.welcome_message
             && self.theme == other.theme
+            && self.open_menu == other.open_menu
     }
 }
 
@@ -109,9 +106,10 @@ impl Default for ShellState {
             locale,
             locale_locked: false,
             welcome_message,
-            menu: None,
+            menu_model: app_ui_api::MenuModel { items: Vec::new() },
             theme: ThemeMode::System,
             theme_applier: None,
+            open_menu: None,
         }
     }
 }
@@ -149,27 +147,20 @@ impl ShellState {
     }
 
     /// Applies a locale the user picked and locks it so OS language changes no
-    /// longer override it, then rebuilds the native menus.
+    /// longer override it. The in-window menubar is relabelled on the next frame.
     pub fn apply_user_locale(&mut self, locale: &str) {
         self.locale_locked = true;
         self.set_locale(locale);
-        if let Some(rebuild) = &self.menu {
-            rebuild(&self.locale);
-        }
     }
 
     /// Follows an OS language change when the user has not locked the locale.
     ///
-    /// Returns `true` when the locale changed, so the caller can decide whether
-    /// to rebuild menus (the shell does it here via the menu callback).
+    /// Returns `true` when the locale changed, so the caller can redraw.
     pub fn sync_system_locale(&mut self, detected: &str) -> bool {
         if self.locale_locked || self.locale == detected {
             return false;
         }
         self.set_locale(detected);
-        if let Some(rebuild) = &self.menu {
-            rebuild(&self.locale);
-        }
         true
     }
 
@@ -179,6 +170,12 @@ impl ShellState {
         if let Some(apply) = &self.theme_applier {
             apply(theme);
         }
+    }
+
+    /// Sets the theme mode only; the caller pushes the color scheme through its
+    /// `Tx` (used by the in-window menubar actions).
+    pub fn apply_theme_silently(&mut self, theme: ThemeMode) {
+        self.theme = theme;
     }
 }
 
@@ -227,6 +224,18 @@ pub fn view(state: &ShellState, cx: &mut Cx<ShellState>) -> El {
         .gap(12.0)
         .fill(t.card)
         .child(text(state.title.as_str()).font(type_::TITLE).color(t.text));
+
+    // In-window rune-kit menubar replaces the native window menu bar.
+    let mut menu_layer = Vec::new();
+    let menubar =
+        crate::menu::build_menubar(state, dark, &state.menu_model, &locale, &mut menu_layer);
+    let menubar_row = row()
+        .key("menubar-bar")
+        .h(32.0)
+        .px(8.0)
+        .center_y()
+        .fill(t.card)
+        .child(menubar);
 
     let sidebar = col()
         .key("sidebar")
@@ -304,12 +313,16 @@ pub fn view(state: &ShellState, cx: &mut Cx<ShellState>) -> El {
         .fill(t.card)
         .child(text(messages.status_ready()).color(t.text));
 
-    col()
+    let shell = col()
         .key("shell")
         .w_full()
         .h_full()
         .fill(t.bg)
         .child(toolbar)
+        .child(menubar_row)
         .child(body)
-        .child(status_bar)
+        .child(status_bar);
+
+    // Mount the menubar's dismiss scrim and open menu surface above the shell.
+    rune_headless::root(shell, menu_layer)
 }

@@ -56,6 +56,12 @@ struct Translations {
     workspace_content_label: &'static str,
     status_bar_label: &'static str,
     about_body: &'static str,
+    application_menu_title: &'static str,
+    no_application_actions: &'static str,
+    lang_refresh_label: &'static str,
+    theme_system: &'static str,
+    theme_light: &'static str,
+    theme_dark: &'static str,
 }
 
 const ENGLISH: Translations = Translations {
@@ -81,6 +87,12 @@ const ENGLISH: Translations = Translations {
                 Rune UI revision: {rune}\n\
                 Platforms: {platforms}\n\
                 License: {license}",
+    application_menu_title: "Application",
+    no_application_actions: "No application actions",
+    lang_refresh_label: "Refresh language from system",
+    theme_system: "System",
+    theme_light: "Light",
+    theme_dark: "Dark",
 };
 
 const CHINESE: Translations = Translations {
@@ -106,6 +118,12 @@ const CHINESE: Translations = Translations {
                 Rune UI 修订：{rune}\n\
                 支持平台：{platforms}\n\
                 许可证：{license}",
+    application_menu_title: "应用",
+    no_application_actions: "暂无应用操作",
+    lang_refresh_label: "从系统刷新语言",
+    theme_system: "跟随系统",
+    theme_light: "浅色",
+    theme_dark: "深色",
 };
 
 fn translations_for(locale: &Locale) -> &'static Translations {
@@ -154,6 +172,33 @@ impl Messages {
     /// Title of the Help menu.
     pub fn help_menu_title(&self) -> &'static str {
         self.strings.help_menu_title
+    }
+
+    /// Title of the Application menu (dynamic `MenuModel` items).
+    pub fn application_menu_title(&self) -> &'static str {
+        self.strings.application_menu_title
+    }
+
+    /// Placeholder label shown when the Application menu has no items.
+    pub fn no_application_actions(&self) -> &'static str {
+        self.strings.no_application_actions
+    }
+
+    /// Label of the Help > "Refresh language from system" item.
+    pub fn lang_refresh_label(&self) -> &'static str {
+        self.strings.lang_refresh_label
+    }
+
+    /// Label of a theme choice (`"System"`, `"Light"`, `"Dark"`).
+    ///
+    /// Unknown keys are returned unchanged.
+    pub fn theme_label<'a>(&self, key: &'a str) -> &'a str {
+        match key {
+            "System" => self.strings.theme_system,
+            "Light" => self.strings.theme_light,
+            "Dark" => self.strings.theme_dark,
+            other => other,
+        }
     }
 
     /// Label of the Help > Welcome item.

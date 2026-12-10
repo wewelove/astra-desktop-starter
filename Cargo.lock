@@ -287,6 +287,8 @@ dependencies = [
  "app-theme",
  "app-ui-api",
  "rune 0.0.1",
+ "rune-headless",
+ "rune-kit",
 ]
 
 [[package]]
@@ -722,7 +724,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3538270d33cc669650c4b093848450d380def10c331d38c768e34cac80576e6e"
 dependencies = [
  "termcolor",
- "unicode-width 0.1.14",
+ "unicode-width",
 ]
 
 [[package]]
@@ -733,7 +735,7 @@ checksum = "af491d569909a7e4dee0ad7db7f5341fef5c614d5b8ec8cf765732aba3cff681"
 dependencies = [
  "serde",
  "termcolor",
- "unicode-width 0.2.3",
+ "unicode-width",
 ]
 
 [[package]]
@@ -3157,6 +3159,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rune-headless"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=880390d51a5cf8ce905f0339d2d89e6e2c607153#880390d51a5cf8ce905f0339d2d89e6e2c607153"
+dependencies = [
+ "rune 0.0.1",
+]
+
+[[package]]
+name = "rune-highlights"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=880390d51a5cf8ce905f0339d2d89e6e2c607153#880390d51a5cf8ce905f0339d2d89e6e2c607153"
+dependencies = [
+ "unicode-ident",
+ "wasmparser",
+]
+
+[[package]]
 name = "rune-image"
 version = "0.0.1"
 source = "git+https://github.com/anomalyco/rune?rev=880390d51a5cf8ce905f0339d2d89e6e2c607153#880390d51a5cf8ce905f0339d2d89e6e2c607153"
@@ -3180,6 +3199,19 @@ dependencies = [
 name = "rune-justify"
 version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=880390d51a5cf8ce905f0339d2d89e6e2c607153#880390d51a5cf8ce905f0339d2d89e6e2c607153"
+
+[[package]]
+name = "rune-kit"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=880390d51a5cf8ce905f0339d2d89e6e2c607153#880390d51a5cf8ce905f0339d2d89e6e2c607153"
+dependencies = [
+ "icu_normalizer",
+ "rune 0.0.1",
+ "rune-headless",
+ "rune-highlights",
+ "rune-motion",
+ "unicode-segmentation",
+]
 
 [[package]]
 name = "rune-macros"
@@ -4241,12 +4273,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7dd6e30e90baa6f72411720665d41d89b9a3d039dc45b8faea1ddd07f617f6af"
 
 [[package]]
-name = "unicode-width"
-version = "0.2.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
-
-[[package]]
 name = "usvg"
 version = "0.50.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4367,6 +4393,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "wasmparser"
+version = "0.245.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4f08c9adee0428b7bddf3890fc27e015ac4b761cc608c822667102b8bfd6995e"
+dependencies = [
+ "bitflags 2.13.2",
+ "indexmap",
 ]
 
 [[package]]

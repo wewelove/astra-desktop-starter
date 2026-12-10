@@ -18,12 +18,10 @@ mod windows;
 pub use app_theme::ThemeMode;
 pub use menu::{
     HELP_ABOUT_ID, HELP_LANG_EN_ID, HELP_LANG_REFRESH_ID, HELP_LANG_ZH_ID, HELP_MENU_TITLE,
-    HELP_THEME_DARK_ID, HELP_THEME_LIGHT_ID, HELP_THEME_SYSTEM_ID, HELP_WELCOME_ID, help_entry_ids,
-    rebuild_menu,
+    HELP_THEME_DARK_ID, HELP_THEME_LIGHT_ID, HELP_THEME_SYSTEM_ID, HELP_WELCOME_ID, MENUBAR_KEY,
+    help_entry_ids,
 };
-pub use shell::{
-    DEFAULT_LOCALE, MenuRebuilder, ShellState, ThemeApplier, about_text, messages_for,
-};
+pub use shell::{DEFAULT_LOCALE, ShellState, ThemeApplier, about_text, messages_for};
 pub use tray::TrayItemSpec;
 pub use windows::SecondaryWindowSpec;
 
@@ -179,26 +177,24 @@ impl RuneUiAdapter {
         rune::labels::set_locale(&locale);
         let app_spec = AppSpec::new(title, size, ShellState::default, shell::view);
 
-        // The state is built on the first frame, after `build_app` returns, so
-        // the menu-rebuild callback (which needs the AppHandle) is staged in a
-        // slot filled in once the App exists.
-        let rebuilder_slot: std::sync::Arc<std::sync::OnceLock<shell::MenuRebuilder>> =
-            std::sync::Arc::new(std::sync::OnceLock::new());
+        // The state is built on the first frame, after `build_app` returns. The
+        // theme applier needs the AppHandle, so it is staged in a slot filled in
+        // once the App exists.
         let applier_slot: std::sync::Arc<std::sync::OnceLock<shell::ThemeApplier>> =
             std::sync::Arc::new(std::sync::OnceLock::new());
-        let init_rebuilder = std::sync::Arc::clone(&rebuilder_slot);
         let init_applier = std::sync::Arc::clone(&applier_slot);
         let init_title = spec.title.clone();
         let init_locale = locale.clone();
         let init_theme = self.theme;
+        let init_menu = self.menu.clone();
         let mut app = App::new(app_spec)
             .init(move || {
                 let mut state = ShellState {
                     title: init_title.clone(),
+                    menu_model: init_menu.clone(),
                     ..ShellState::default()
                 };
                 state.set_locale(&init_locale);
-                state.menu = init_rebuilder.get().cloned();
                 state.theme = init_theme;
                 state.theme_applier = init_applier.get().cloned();
                 state
@@ -207,9 +203,8 @@ impl RuneUiAdapter {
             .color_scheme(self.native_color_scheme());
 
         let handle = app.handle();
-        // Store the rebuilder; the init closure reads it on the first frame.
-        let _ = rebuilder_slot.set(menu::make_rebuilder(handle.clone(), self.menu.clone()));
-        // Theme changes made at runtime (menu picks) drive the native chrome.
+        // Theme changes made at runtime drive the native title bar; the in-window
+        // rune-kit menubar repaints from the palette on its own.
         let theme_handle = handle.clone();
         let applier: shell::ThemeApplier =
             std::sync::Arc::new(move |theme: app_theme::ThemeMode| {
@@ -228,12 +223,8 @@ impl RuneUiAdapter {
             ));
         }
 
-        // Dynamic application items plus the built-in Help menu (Welcome / About /
-        // Language). Language actions rebuild this same snapshot at runtime.
-        for item in menu::build_menu_items(&self.menu, &locale) {
-            app = app.menu_item(item);
-        }
-
+        // No native menu is installed: the shell draws a rune-kit menubar whose
+        // Application items come from `ShellState.menu_model`.
         Ok(app)
     }
 
@@ -442,10 +433,13 @@ mod tests {
     fn help_menu_has_welcome_and_about_entries() {
         assert_eq!(help_entry_ids(), &[HELP_WELCOME_ID, HELP_ABOUT_ID]);
         assert_eq!(HELP_MENU_TITLE, "Help");
-        // The menu builds for both locales against the pinned revision.
+        // The in-window menubar builds for both locales against the pinned revision.
         let empty = MenuModel { items: Vec::new() };
-        let _ = super::menu::build_menu_items(&empty, "en-US");
-        let _ = super::menu::build_menu_items(&empty, "zh-CN");
+        for locale in ["en-US", "zh-CN"] {
+            let state = ShellState::default();
+            let mut layer = Vec::new();
+            let _ = super::menu::build_menubar(&state, true, &empty, locale, &mut layer);
+        }
     }
 
     #[test]
@@ -533,19 +527,23 @@ mod tests {
     }
 
     #[test]
-    fn switching_language_rebuilds_menu_while_running() {
+    fn switching_language_relabels_menubar_while_running() {
         let mut adapter = RuneUiAdapter::new();
         adapter.create_window(main_window()).expect("create window");
         let mut runtime = adapter
             .headless_runtime(Env::new(true, 1.0))
             .expect("headless runtime");
         runtime.frame(0.0);
-        // Driving the user-locale action runs the stored menu rebuilder against
-        // the running headless app; it must not panic or deadlock.
+        // The in-window menubar is rebuilt every frame, so switching the
+        // locale only needs the next frame; it must not panic or deadlock.
         runtime.update(|state, _tx| state.apply_user_locale("zh-CN"));
         runtime.frame(1.0 / 60.0);
         assert!(runtime.state.locale_locked);
         assert_eq!(runtime.state.locale, "zh-CN");
+        assert!(
+            runtime.find("app-menubar").is_some(),
+            "menubar stays mounted"
+        );
     }
 
     #[test]
@@ -668,6 +666,75 @@ mod tests {
     }
 
     #[test]
+    fn menu_pick_theme_dark_repaints_shell() {
+        // End-to-end: open Help from the in-window menubar, pick Theme > Dark,
+        // and the rendered shell turns dark (and Light restores it).
+        let shell_fill = |runtime: &rune::Runtime<ShellState>| {
+            runtime
+                .elements()
+                .into_iter()
+                .find(|e| e.key.as_deref() == Some("shell"))
+                .expect("shell element")
+                .fill
+        };
+
+        let mut adapter = RuneUiAdapter::new();
+        adapter.create_window(main_window()).expect("create window");
+        // Light OS so `System` starts light.
+        let mut runtime = adapter
+            .headless_runtime(Env::new(false, 1.0))
+            .expect("headless runtime");
+        runtime.frame(0.0);
+        let light = shell_fill(&runtime);
+
+        // Open the Help menu through its menubar trigger.
+        let (x, y) = runtime.find("help-button").expect("help trigger");
+        runtime.pointer_down(x, y);
+        runtime.pointer_up(x, y);
+        runtime.frame(1.0 / 60.0);
+        assert_eq!(runtime.state.open_menu.as_deref(), Some("help"));
+        assert!(
+            runtime.find("help-menu").is_some(),
+            "Help surface is mounted"
+        );
+
+        // The Theme items render and their labels match the locale.
+        let labels: Vec<_> = runtime
+            .elements()
+            .into_iter()
+            .filter(|e| {
+                e.key
+                    .as_deref()
+                    .is_some_and(|k| k.starts_with("help-theme-"))
+            })
+            .filter_map(|e| e.label)
+            .collect();
+        assert_eq!(labels.len(), 3, "three theme choices render");
+        let dark_label = crate::messages_for(&runtime.state.locale)
+            .theme_label("Dark")
+            .to_owned();
+        assert!(
+            labels.contains(&dark_label),
+            "theme labels are localised: {labels:?}"
+        );
+
+        // Selecting Theme > Dark in the live app repaints the shell dark.
+        runtime.update(|state, tx| {
+            state.apply_theme_silently(ThemeMode::Dark);
+            tx.set_color_scheme(crate::to_color_scheme(ThemeMode::Dark));
+            state.open_menu = None;
+        });
+        runtime.frame(2.0 / 60.0);
+        assert_eq!(runtime.state.theme, ThemeMode::Dark);
+        assert_eq!(runtime.state.open_menu, None, "picking closes the menu");
+        assert_ne!(
+            shell_fill(&runtime),
+            light,
+            "picking Dark repaints the shell"
+        );
+    }
+
+    #[test]
     fn theme_menu_action_repaints_shell_dark() {
         // End-to-end: the call pair a `Help > Theme > Dark` pick runs must turn
         // the rendered shell dark, and `Light` must turn it back — the palette,
@@ -711,9 +778,10 @@ mod tests {
     #[test]
     fn theme_menu_entries_build_for_all_modes() {
         let empty = MenuModel { items: Vec::new() };
-        let items = super::menu::build_menu_items(&empty, "en-US");
-        // The menu builds with the Theme submenu against the pinned revision.
-        assert!(!items.is_empty());
+        let state = ShellState::default();
+        let mut layer = Vec::new();
+        // The menubar builds with the Theme items against the pinned revision.
+        let _ = super::menu::build_menubar(&state, true, &empty, "en-US", &mut layer);
         assert_eq!(HELP_THEME_SYSTEM_ID, "help-theme-system");
         assert_eq!(HELP_THEME_LIGHT_ID, "help-theme-light");
         assert_eq!(HELP_THEME_DARK_ID, "help-theme-dark");

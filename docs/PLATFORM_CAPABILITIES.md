@@ -61,8 +61,8 @@ Track tested OS versions, display servers, GPU/driver, and test date in release 
   pinned Rune revision ships no CJK segmentation model; it is a warning, not a
   failure — text still renders. Tracked as `ISSUE-0001` in `docs/ISSUES.md`.
 - Runtime language switching: the built-in Help > Language menu offers
-  `English` and `中文`. Picking one locks the locale (`ShellState::apply_user_locale`)
-  and rebuilds the native menus via `AppHandle::set_menu`, so menu labels and
+  `English` and `中文`. Picking one locks the locale (`ShellState::apply_user_locale`);
+  the menu is redrawn in-window on the next frame, so menu labels and
   workspace text both change without a restart. A headless test drives the action
   through a running headless app (`Runtime::update`) and asserts it does not
   panic or deadlock.
@@ -73,19 +73,21 @@ Track tested OS versions, display servers, GPU/driver, and test date in release 
   Help > "Refresh language from system" item clears the lock and re-applies the
   OS list on demand. A headless test changes `Runtime::set_languages` and asserts
   the welcome node re-renders.
-- Limitation: a live OS change refreshes on-screen text automatically, but
-  native menu *labels* are refreshed by the explicit Language action or the
-  refresh item; there is no public per-frame hook on the main window in the
-  pinned revision to rebuild menus from inside the view.
-- Theme switching: the built-in Help > Theme menu offers `System`, `Light` and
-  `Dark`. `shell::view` resolves the palette with `tok::theme(dark)`, where
-  `dark = ThemeMode::is_dark(cx.system_dark())`, so `System` follows the OS and
-  explicit modes force light/dark. Each Theme action also pushes the scheme
-  through its own `Tx::set_color_scheme`, the same-turn path Rune paints the
-  native title bar and Win32 menu bar from (`Host::apply_tx_color_scheme` ->
-  `sync_windows_menu_theme`); `AppHandle::set_color_scheme` alone is only queued
-  for a later turn and Windows skips the menu repaint when the window is no
-  longer focused by then. The initial mode comes from `AppConfig.theme`
+- Menus are drawn in-window with rune-kit `Menubar`/`Menu` (`app-menubar`,
+  triggers `application-button`/`help-button`), not native `App::menu_item`
+  menus, so light/dark and localisation follow the shell on every platform and
+  the Win32 native-menu theme lag described below no longer applies. The
+  Application slot renders dynamic `MenuModel` items; the Help slot holds
+  Welcome / About / Language / Theme.
+- Limitation: the in-window menubar replaces the OS menu bar, so macOS no longer
+  shows a global system menu bar and there are no OS-level menu shortcuts.
+- Theme switching: the in-window Help > Theme menu offers `System`, `Light` and
+  `Dark` (with a checkmark on the active mode). `shell::view` resolves the
+  palette with `tok::theme(dark)`, where `dark = ThemeMode::is_dark(cx.system_dark())`,
+  so `System` follows the OS and explicit modes force light/dark; the rune-kit
+  `Kit::neutral(dark)` tints the menubar to match. Each Theme action also pushes
+  the scheme through its own `Tx::set_color_scheme` so the native title bar
+  updates in the same turn. The initial mode comes from `AppConfig.theme`
   (`system`/`light`/`dark`) and is applied with `App::color_scheme`. Headless
   tests cover theme config, live switching, the palette repaint, and palette
   resolution; live OS appearance changes re-run the view for `System`.
